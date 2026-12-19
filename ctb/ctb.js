@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const KEY='legis-lectiones:ctb:v1';const MODULES={1:'Placas, cores e caminhos',2:'Escolhas e consequências',3:'Na direção da segurança',4:'Cuidar, agir e preservar'};
 const URL_CTB='https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html';
-let history={items:{},sims:0}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='30',order='random',session=null,clock=null;
+let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='30',order='random',session=null,clock=null;
 try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history))}catch{}};
 const num=n=>n.toLocaleString('pt-BR');
@@ -17,9 +17,11 @@ const updateDashboard=()=>{
   $('progress-bar').style.width=(all.length/questions.length*100||0)+'%';
 };
 const stat=(q,isCorrect)=>{const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(isCorrect),last:isCorrect};save();updateDashboard()};
+const plateCodes=q=>String(q.plate||'').toUpperCase().match(/[A-Z]{1,3}-\d+[A-Z]?/g)||[];
+const plateReady=q=>plateCodes(q).length>0&&plateCodes(q).every(c=>plateMap[c]);
 const titleFor=q=>q.source==='bnq'? 'BNQ · Módulo '+q.module+' · Parte '+q.part+' · Q'+q.number : q.ref;
 function pool(){
- if(mode==='sim')return questions.filter(q=>q.source==='bnq'&&q.part===1&&!q.plate);
+ if(mode==='sim')return questions.filter(q=>q.source==='bnq'&&q.part===1&&(!q.plate||plateReady(q)));
  return questions.filter(q=>{
   if(mode==='errors'&&history.items[q.id]?.last!==false)return false;
   if(mode==='bnq'&&q.source!=='bnq')return false;
@@ -125,7 +127,14 @@ function renderQuestion(focus=false){
  $('question-source').textContent=titleFor(q);$('question-level').textContent=q.source==='bnq'?q.level:q.type==='recall'?'Recuperação livre':'Múltipla escolha';
  $('stem').textContent=q.question;
  $('context').textContent=q.context||'';setHidden('context',!q.context);
- $('plate').textContent=q.plate?'Placa '+q.plate+' · código indicado no PDF (sem imagem)':'';setHidden('plate',!q.plate);
+ const pl=$('plate');pl.replaceChildren();
+ if(q.plate){
+  const codes=plateCodes(q).filter(c=>plateMap[c]);
+  for(const c of codes){const img=el('img','plate-img');img.src=plateMap[c];img.alt='Placa de trânsito';pl.append(img)}
+  if(!session.sim)pl.append(el('span','plate-code',(codes.length?'Placa ':'Placa ')+q.plate+(codes.length?'':' · imagem indisponível')));
+  else if(!codes.length)pl.append(el('span','plate-code','Placa '+q.plate));
+ }
+ setHidden('plate',!q.plate);
  $('options').replaceChildren();setHidden('recall',q.type!=='recall');setHidden('assessment',q.type!=='recall'||!shown||!!answer);setHidden('feedback',session.sim||!shown);
  if(q.type==='mc'){
    q.opts.forEach((opt,i)=>{
@@ -185,7 +194,7 @@ document.addEventListener('keydown',e=>{
 });
 (async()=>{
  try{
-  lawIndex=await load('lei-indice.json');const bnqJobs=Object.keys(MODULES).map(m=>load('bnq-'+m+'.json'));const legalJobs=Object.keys(lawIndex.chapters).map(c=>load('lei-'+c.replace(' ','-').toLowerCase()+'.json'));
+  lawIndex=await load('lei-indice.json');try{plateMap=await load('placas-map.json')}catch{}const bnqJobs=Object.keys(MODULES).map(m=>load('bnq-'+m+'.json'));const legalJobs=Object.keys(lawIndex.chapters).map(c=>load('lei-'+c.replace(' ','-').toLowerCase()+'.json'));
   const [bnq,legal]=await Promise.all([Promise.all(bnqJobs),Promise.all(legalJobs)]);
   questions=[...bnq.flat().map(q=>({...q,type:'mc',source:'bnq'})),...legal.flatMap(d=>d.cards).map(q=>({...q,source:'lei'}))];byId=new Map(questions.map(q=>[q.id,q]));
   if(byId.size!==questions.length)throw Error('IDs duplicados no banco');
