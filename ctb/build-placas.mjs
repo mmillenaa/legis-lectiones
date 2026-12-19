@@ -1,91 +1,80 @@
 import fs from 'fs';
 import path from 'path';
-import https from 'https';
 
-// Ajuste os caminhos conforme sua estrutura
-const PASTA_JSONS = './ctb';          // onde estão os bnq-*.json e lei-*.json
-const PASTA_PLACAS = './ctb/placas';  // onde as imagens serão salvas
+const PASTA_JSONS = './ctb';
+const PASTA_PLACAS = './ctb/placas';
 const MAPA_SAIDA = './ctb/placas-map.json';
+const UA = 'legis-lectiones-study-app/1.0 (https://github.com/mmillenaa/legis-lectiones)';
+const API = 'https://commons.wikimedia.org/w/api.php';
 
-// Regex que captura códigos como R-1, R-37, R-24a, R-4b, etc.
-const REGEX_CODIGO = /\bR-\d+[a-z]?\b/gi;
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+const urlArquivo = nome => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(nome)}`;
 
-function baixarArquivo(url, destino) {
-  return new Promise((resolve) => {
-    const arquivo = fs.createWriteStream(destino);
-    https.get(url, (res) => {
-      if (res.statusCode === 200) {
-        res.pipe(arquivo);
-        arquivo.on('finish', () => {
-          arquivo.close();
-          resolve(true);
-        });
-      } else {
-        arquivo.close();
-        if (fs.existsSync(destino)) fs.unlinkSync(destino);
-        resolve(false);
-      }
-    }).on('error', () => {
-      arquivo.close();
-      if (fs.existsSync(destino)) fs.unlinkSync(destino);
-      resolve(false);
-    });
+async function baixar(url, destino) {
+  try {
+    const res = await fetch(url, { redirect: 'follow', headers: { 'User-Agent': UA } });
+    if (!res.ok) return false;
+    const texto = await res.text();
+    if (!texto.includes('<svg')) return false;
+    fs.writeFileSync(destino, texto);
+    return true;
+  } catch { return false; }
+}
+
+// Plano B: procura o arquivo no Commons pelo código (com limite de palavra: A-1 não casa com A-19)
+async function buscarNoCommons(codigo) {
+  const params = new URLSearchParams({
+    action: 'query', list: 'search', srnamespace: '6', srlimit: '20',
+    srsearch: `Brasil ${codigo} svg`, format: 'json'
   });
+  try {
+    const res = await fetch(`${API}?${params}`, { headers: { 'User-Agent': UA } });
+    const json = await res.json();
+    const re = new RegExp(`(^|[^A-Za-z0-9])${esc(codigo)}([^A-Za-z0-9]|$)`, 'i');
+    const achado = json.query.search
+      .map(r => r.title.replace(/^File:/, ''))
+      .find(t => t.toLowerCase().endsWith('.svg') && re.test(t));
+    return achado || null;
+  } catch { return null; }
 }
 
 (async () => {
-  // Cria a pasta de placas, se não existir
-  if (!fs.existsSync(PASTA_PLACAS)) {
-    fs.mkdirSync(PASTA_PLACAS, { recursive: true });
-  }
+  fs.mkdirSync(PASTA_PLACAS, { recursive: true });
 
-  // Lê todos os arquivos JSON da pasta
-  const arquivos = fs.readdirSync(PASTA_JSONS).filter(f => f.endsWith('.json'));
+  // Códigos vêm do campo "plate" das questões do BNQ
   const codigos = new Set();
-
-  for (const arquivo of arquivos) {
-    const caminho = path.join(PASTA_JSONS, arquivo);
-    const conteudo = fs.readFileSync(caminho, 'utf8');
-    const matches = conteudo.match(REGEX_CODIGO) || [];
-    matches.forEach(m => codigos.add(m.toUpperCase()));
+  for (const f of fs.readdirSync(PASTA_JSONS).filter(f => /^bnq-\d+\.json$/.test(f))) {
+    const dados = JSON.parse(fs.readFileSync(path.join(PASTA_JSONS, f), 'utf8'));
+    for (const q of [dados].flat(2)) if (q && q.plate) codigos.add(String(q.plate).trim().toUpperCase());
   }
-
-  console.log(`🔎 Encontrados ${codigos.size} códigos de placa nos JSONs.`);
+  console.log(`🔎 ${codigos.size} códigos de placa encontrados.`);
 
   const mapa = {};
-  let baixadas = 0;
-  let faltantes = [];
+  const faltantes = [];
 
   for (const codigo of codigos) {
-    const nomeArquivo = `Brasil_${codigo}.svg`;
-    const url = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(nomeArquivo)}`;
     const destino = path.join(PASTA_PLACAS, `${codigo}.svg`);
-
-    if (fs.existsSync(destino)) {
+    if (fs.existsSync(destino) && fs.statSync(destino).size > 100) {
       mapa[codigo] = `placas/${codigo}.svg`;
-      baixadas++;
       console.log(`✓ ${codigo} (já existe)`);
       continue;
     }
-
-    const ok = await baixarArquivo(url, destino);
-    if (ok) {
-      mapa[codigo] = `placas/${codigo}.svg`;
-      baixadas++;
-      console.log(`✓ ${codigo} baixada`);
-    } else {
-      faltantes.push(codigo);
-      console.warn(`✗ ${codigo} não encontrada no Wikimedia Commons`);
+    let ok = false;
+    for (const nome of [`Brasil ${codigo}.svg`, `Placa ${codigo}.svg`]) {
+      ok = await baixar(urlArquivo(nome), destino);
+      if (ok) break;
     }
+    if (!ok) {
+      const achado = await buscarNoCommons(codigo);
+      if (achado) ok = await baixar(urlArquivo(achado), destino);
+    }
+    if (ok) { mapa[codigo] = `placas/${codigo}.svg`; console.log(`✓ ${codigo} baixada`); }
+    else { faltantes.push(codigo); console.warn(`✗ ${codigo} não encontrada`); }
+    await pausa(250);
   }
 
-  // Salva o mapa (apenas para os códigos que tiveram imagem)
   fs.writeFileSync(MAPA_SAIDA, JSON.stringify(mapa, null, 2));
-
-  console.log(`\n✅ ${baixadas} imagens baixadas.`);
-  if (faltantes.length) {
-    console.warn(`⚠️  ${faltantes.length} códigos sem imagem: ${faltantes.join(', ')}`);
-    console.warn(`   Você pode usar um placeholder para eles no front-end.`);
-  }
-  console.log(`📁 Mapa salvo em: ${MAPA_SAIDA}`);
+  console.log(`\n✅ ${Object.keys(mapa).length} placas no mapa.`);
+  if (faltantes.length) console.warn(`⚠️ Sem imagem (${faltantes.length}): ${faltantes.join(', ')}`);
 })();
