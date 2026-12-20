@@ -135,20 +135,10 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 @media(max-width:550px){.reader-progress{padding:10px 12px;top:4px}.reader-progress-label strong{font-size:12px}.reader-session .session-nav{bottom:7px}.reader-session #reading{padding:6px 0 18px}}
 @media(prefers-reduced-motion:reduce){.confetti-piece{animation:none;display:none}}
 
-/* Barras segmentadas usam a mesma legenda e contagem dos anéis gerais. */
-.area[data-domain-module],.law-path{display:flex;flex-direction:column;gap:0;min-height:154px}
-.area[data-domain-module][data-area="all"]{min-height:132px}
+/* Barras limpas: cor do nível de domínio, detalhes nos anéis laterais. */
+.area[data-domain-module],.law-path{display:flex;flex-direction:column;gap:0;min-height:118px}
+.area[data-domain-module][data-area="all"]{min-height:0}
 .law-path .module-domain-label,.area[data-domain-module] .module-domain-label{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:12px;color:var(--domain-color);font-size:12px;font-weight:600}
-.segmented-meter{display:flex;align-items:stretch;width:100%;height:10px;overflow:hidden;border-radius:99px;background:#ffffff12;margin:7px 0 9px}
-.segmented-meter .segment{display:block;height:100%;width:0;flex-shrink:0;transition:width .2s}
-.segmented-meter .green,.module-progress-dot.green{background:#54c98b}
-.segmented-meter .red,.module-progress-dot.red{background:#ec6976}
-.segmented-meter .yellow,.module-progress-dot.yellow{background:#f0c24b}
-.module-progress-legend{display:grid;gap:4px;width:100%;color:var(--muted);font-size:11px;line-height:1.4}
-.module-progress-item{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:7px;min-width:0}
-.module-progress-dot{width:8px;height:8px;border-radius:50%}
-.area .module-progress-number{font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--ink);text-align:right}
-.area .module-progress-name{overflow-wrap:anywhere}
+.module-meter{margin:7px 0 0;height:9px}
 .progress-card[data-mode="lei"] .progress-charts{grid-template-columns:1fr}
-@media(min-width:551px){.area[data-domain-module][data-area="all"] .module-progress-legend{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}}
 @media(max-width:550px){.area[data-domain-module],.law-path{min-height:0}}

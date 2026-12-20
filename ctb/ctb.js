@@ -42,34 +42,21 @@ function domainLevel({total,correct,errors}){
 }
 function percentageOf(value,total){return total?100*value/total:0}
 function formatPercent(value,total){return percentageOf(value,total).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%'}
-function appendProgress(card,reading=false){
+function appendProgress(card){
  const line=el('span','module-domain-label');
  const status=el('span','','');status.setAttribute('data-domain-status','');
- const pct=el('strong','','0%');pct.setAttribute('data-domain-percent','');line.append(status,pct);
- const bar=el('span','module-meter segmented-meter');bar.setAttribute('aria-hidden','true');
- const legend=el('span','module-progress-legend');
- const entries=reading?[['correct','green','Lidos'],['unseen','yellow','Por ler']]:[['correct','green','Acertos'],['errors','red','Erros pendentes'],['unseen','yellow','Não respondidas']];
- for(const [key,color,label] of entries){
-   const segment=el('span','segment '+color);segment.dataset.segment=key;bar.append(segment);
-   const item=el('span','module-progress-item');const dot=el('span','module-progress-dot '+color);dot.setAttribute('aria-hidden','true');
-   const name=el('span','module-progress-name',label);
-   const value=el('strong','module-progress-number','0');value.dataset.detailCount=key;
-   item.append(dot,name,value);legend.append(item);
- }
- card.append(line,bar,legend);
+ const pct=el('strong','','—');pct.setAttribute('data-domain-percent','');line.append(status,pct);
+ const bar=el('span','module-meter domain-meter');bar.setAttribute('aria-hidden','true');
+ bar.append(el('span','module-fill'));
+ card.append(line,bar);
 }
 function updateDomain(card,progress,reading=false){
- const {total,correct,errors,unseen}=progress;
- const level=reading?(correct===0?{key:'unknown',label:'Não iniciada'}:correct===total?{key:'perfect',label:'Leitura concluída'}:{key:'good',label:'Leitura em andamento'}):domainLevel(progress);
+ const {total,correct}=progress;
+ const level=domainLevel(progress);
  card.dataset.level=level.key;
- card.querySelector('[data-domain-status]').textContent=level.label;
- card.querySelector('[data-domain-percent]').textContent=formatPercent(correct,total);
- for(const [key,value] of Object.entries({correct,errors,unseen})){
-   const count=card.querySelector('[data-detail-count="'+key+'"]');
-   const segment=card.querySelector('[data-segment="'+key+'"]');
-   if(count)count.textContent=num(value);
-   if(segment)segment.style.width=percentageOf(value,total)+'%';
- }
+ card.querySelector('[data-domain-status]').textContent=reading?(correct===0?'Não iniciada':correct===total?'Leitura concluída':'Leitura em andamento'):level.label;
+ card.querySelector('[data-domain-percent]').textContent=reading||level.key!=='unknown'?formatPercent(correct,total):'—';
+ card.querySelector('.module-meter').style.setProperty('--domain-width',percentageOf(correct,total)+'%');
 }
 function combinedProgress(exercises,readings){
  return {total:exercises.total+readings.total,correct:exercises.correct+readings.correct,errors:exercises.errors,unseen:exercises.unseen+readings.unseen};
@@ -460,7 +447,7 @@ function resumeBank(source, review=false){
  begin(items.slice(0,limit),false);
 }
 appendProgress($('law-practice-card'));
-appendProgress($('law-reading-card'),true);
+appendProgress($('law-reading-card'));
 for(const level of DOMAIN_LEVELS){
  const item=el('li','domain-key');item.dataset.level=level.key;
  item.append(el('i','domain-dot'),el('span','',level.label),el('small','',level.range));$('domain-legend').append(item);
