@@ -399,11 +399,11 @@ function renderMatching(q, answer) {
    controls.append(reset,check);box.append(controls);
  }
 }
-// Leitura automática: ritmo de 22 caracteres por segundo, mais 1 s de acomodação.
+// Leitura automática: ritmo de 34 caracteres por segundo, mais 0,5 s de acomodação.
 const readerPlayback={playing:false,timer:null,deadline:0,remaining:0,total:0,card:null};
 function readingDuration(q){
  const text=[q.question,q.context,q.reading].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
- return Math.max(3000,Math.ceil((1+Array.from(text).length/22)*1000));
+ return Math.max(2000,Math.ceil((0.5+Array.from(text).length/34)*1000));
 }
 function resetReaderPlayback(){
  clearInterval(readerPlayback.timer);
