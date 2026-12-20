@@ -35,27 +35,15 @@
       <div class="eyebrow" id="mode-label">Banco nacional</div>
       <h2 id="mode-title">Escolha o conteúdo</h2>
       <p id="mode-description" class="muted"></p>
+      <div id="law-paths" class="law-paths" hidden aria-label="Caminhos de estudo">
+        <button type="button" class="area law-path" data-kind="practice" aria-pressed="true"><strong>Questões variadas</strong><small id="law-practice-total"></small></button>
+        <button type="button" class="area law-path" data-kind="flash" aria-pressed="false"><strong>Leitura da lei seca</strong><small id="law-reading-total"></small></button>
+      </div>
       <div id="filters" class="filters"></div>
       <div id="area-list" class="area-list"></div>
+      <ul id="domain-legend" class="domain-legend" aria-label="Legenda de níveis de domínio" hidden></ul>
       <div class="start-row"><span id="available" role="status" class="muted"></span><button id="start" type="button" class="primary">Iniciar estudo</button></div>
     </div>
-    <section class="panel domain-panel" aria-labelledby="domain-title">
-      <h2 id="domain-title">Nível de domínio por banco</h2>
-      <p class="muted domain-description">Questões acertadas na última tentativa em relação ao total do banco. As não respondidas ainda não contam como acertos.</p>
-      <div class="domain-banks">
-        <section class="domain-bank" data-domain-bank="bnq" data-level="unknown">
-          <div class="domain-heading"><h3 id="domain-bnq-title">Banco Nacional</h3><strong data-domain-percent>—</strong></div>
-          <div class="domain-meter" role="meter" aria-labelledby="domain-bnq-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
-          <div class="domain-meta"><strong data-domain-status>Indeterminado</strong><span data-domain-count></span></div>
-        </section>
-        <section class="domain-bank" data-domain-bank="lei" data-level="unknown">
-          <div class="domain-heading"><h3 id="domain-lei-title">Lei seca · CTB</h3><strong data-domain-percent>—</strong></div>
-          <div class="domain-meter" role="meter" aria-labelledby="domain-lei-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
-          <div class="domain-meta"><strong data-domain-status>Indeterminado</strong><span data-domain-count></span></div>
-        </section>
-      </div>
-      <ul id="domain-legend" class="domain-legend" aria-label="Legenda de níveis de domínio"></ul>
-    </section>
     </div>
     <aside class="panel progress-card">
       <div class="eyebrow">Seu progresso</div>
@@ -79,7 +67,7 @@
           </div>
         </section>
         <section class="bank-progress" data-bank="lei" aria-labelledby="progress-lei-title">
-          <h3 id="progress-lei-title">Lei seca · CTB</h3>
+          <h3 id="progress-lei-title">Questões variadas · CTB</h3>
           <p class="bank-total muted" data-count="total">—</p>
           <div class="progress-ring" aria-hidden="true">
             <div class="ring-center"><strong data-count="percent">0%</strong><span>acertos</span></div>
@@ -95,17 +83,35 @@
             <button type="button" class="secondary bank-error" data-review="lei">Revisar erros</button>
           </div>
         </section>
+        <section class="bank-progress reading-progress" id="reading-progress" aria-labelledby="progress-reading-title" hidden>
+          <h3 id="progress-reading-title">Leitura da lei seca</h3>
+          <p class="bank-total muted" id="reading-total">—</p>
+          <div class="progress-ring" id="reading-ring" role="img" aria-label="Progresso da leitura">
+            <div class="ring-center"><strong id="reading-percent">0%</strong><span>lidos</span></div>
+          </div>
+          <dl class="progress-legend">
+            <div><dt><span class="progress-dot green"></span>Cartões lidos</dt><dd id="reading-done">0</dd></div>
+            <div><dt><span class="progress-dot yellow"></span>Por ler</dt><dd id="reading-pending">0</dd></div>
+          </dl>
+          <p class="bank-next muted" id="reading-next"></p>
+          <div class="bank-actions"><button type="button" class="secondary" id="resume-reading">Retomar leitura</button></div>
+        </section>
       </div>
-      <div class="metric"><span>Cartões lidos</span><strong id="read-count">0</strong></div>
+      <div class="metric" id="reading-metric" hidden><span>Cartões lidos</span><strong id="read-count">0</strong></div>
       <div class="metric"><span>Simulados concluídos</span><strong id="sim-count">0</strong></div>
       <button id="open-errors" class="secondary full">Revisar todos os erros</button>
-      <p class="small muted">Progresso salvo neste navegador. As cores refletem o resultado da última tentativa de cada questão.</p>
+      <p class="small muted">Progresso salvo neste navegador. Questões: última tentativa. Leitura: cartões marcados como lidos.</p>
     </aside>
   </div>
   <details id="article-index" class="panel sources" hidden><summary>Índice de cobertura por artigo</summary><div id="article-table"></div></details>
 </section>
 <section id="session" hidden aria-label="Sessão de estudo">
   <div class="session-top"><button id="quit" class="secondary">Voltar</button><div id="session-info" class="muted"></div><strong id="timer" hidden role="timer"></strong></div>
+  <div id="reader-progress" class="reader-progress" hidden>
+    <div class="reader-progress-label"><strong id="chapter-name"></strong><span id="chapter-count"></span></div>
+    <div class="chapter-track" id="chapter-track" role="progressbar" aria-labelledby="chapter-name" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="chapter-fill"></div></div>
+    <div id="chapter-celebration" class="chapter-celebration" role="status" hidden></div>
+  </div>
   <div class="bar session-bar" aria-hidden="true"><div id="session-bar"></div></div>
   <div class="session-layout">
     <article class="panel question-card" aria-labelledby="stem">
@@ -114,15 +120,12 @@
       <div id="context" class="context" hidden></div>
       <div id="plate" class="plate" hidden></div>
       <div id="reading" class="reading" hidden></div>
-      <details id="article-detail" class="article-detail" hidden>
-        <summary>Ler o artigo completo</summary>
-        <div id="article-text"></div>
-      </details>
+
       <div id="options" class="options"></div>
       <p id="reading-status" class="muted" role="status" hidden></p>
       <div id="feedback" class="feedback" aria-live="polite" hidden></div>
       <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Revisar depois</button><button id="right" class="secondary success">Marcar como lido</button></div>
-      <div class="session-nav"><button id="prev" class="secondary">Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary">Próxima</button></div>
+      <div class="session-nav"><button id="prev" class="secondary" aria-label="Anterior">Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary" aria-label="Próxima">Próxima</button></div>
     </article>
     <aside class="panel navigator"><h3>Nível de domínio das questões</h3><div id="mastery-legend" class="mastery-legend" aria-label="Histórico de acertos por questão" hidden>
   <span><i class="mastery-dot purple"></i>Acima de 50%</span>
@@ -142,6 +145,7 @@
   <li><strong>Placas:</strong> o PDF do BNQ fornece códigos, não imagens de placas. Essas questões estão em modo texto/código e ficam fora do simulado padrão. Consulte os volumes do <a href="https://www.gov.br/transportes/pt-br/assuntos/transito/senatran/manuais-brasileiros-de-sinalizacao-de-transito" target="_blank" rel="noopener">Manual Brasileiro de Sinalização de Trânsito</a> para revisão visual. O Anexo II não foi convertido em cartões por imagem.</li>
   </ul>
 </details>
+<div id="chapter-confetti" class="chapter-confetti" aria-hidden="true" hidden></div>
 <footer>Legis Lectiones · Ambiente pessoal de estudos</footer>
 </main>
 </body>
