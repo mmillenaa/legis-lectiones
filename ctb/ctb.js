@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const KEY='legis-lectiones:ctb:v1';const MODULES={1:'Placas, cores e caminhos',2:'Escolhas e consequências',3:'Na direção da segurança',4:'Cuidar, agir e preservar'};
 const URL_CTB='https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html';
-let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, articleTexts={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='30',order='random',session=null,clock=null;
+let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, articleTexts={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='all',order='sequence',session=null,clock=null;
 try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history))}catch{}};
 const num=n=>n.toLocaleString('pt-BR');
@@ -25,10 +25,42 @@ function pendingQuestions(source, review=false){
  }
  return items;
 }
+// Domínio global: questões acertadas na tentativa mais recente / total do banco.
+const DOMAIN_LEVELS=[
+ {key:'unknown',label:'Indeterminado',range:'Nenhuma questão respondida'},
+ {key:'terrible',label:'Péssimo',range:'0% a 20%'},
+ {key:'poor',label:'Ruim',range:'Acima de 20% a 50%'},
+ {key:'regular',label:'Regular',range:'Acima de 50% e abaixo de 70%'},
+ {key:'good',label:'Bom',range:'70% a menos de 90%'},
+ {key:'great',label:'Ótimo',range:'90% a 95%'},
+ {key:'excellent',label:'Excelente',range:'Acima de 95% e abaixo de 100%'},
+ {key:'perfect',label:'Gabaritável',range:'100%'}
+];
+function domainLevel({total,correct,errors}){
+ if(!total||correct+errors===0)return DOMAIN_LEVELS[0];
+ const score=correct*100;
+ return DOMAIN_LEVELS[correct===total?7:score>95*total?6:score>=90*total?5:score>=70*total?4:score>50*total?3:score>20*total?2:1];
+}
+function updateDomain(source,progress){
+ const card=document.querySelector('[data-domain-bank="'+source+'"]');
+ const level=domainLevel(progress), {total,correct,errors}=progress;
+ const score=total?100*correct/total:0;
+ const pct=score.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+ card.dataset.level=level.key;
+ card.querySelector('[data-domain-status]').textContent=level.label;
+ card.querySelector('[data-domain-percent]').textContent=level.key==='unknown'?'—':pct;
+ card.querySelector('[data-domain-count]').textContent=num(correct)+' de '+num(total)+' questões acertadas · '+num(correct+errors)+' respondidas';
+ const meter=card.querySelector('[role="meter"]');
+ meter.style.setProperty('--domain-width',score+'%');
+ meter.setAttribute('aria-valuenow',String(score));
+ meter.setAttribute('aria-valuetext',level.key==='unknown'?level.label:level.label+' · '+pct);
+}
 const updateDashboard=()=>{
  for(const card of document.querySelectorAll('.bank-progress')){
    const source=card.dataset.bank;
-   const {total,correct,errors,unseen}=bankProgress(bankQuestions(source),history.items);
+   const progress=bankProgress(bankQuestions(source),history.items);
+   const {total,correct,errors,unseen}=progress;
+   updateDomain(source,progress);
    const percentage=n=>total?100*n/total:0;
    const show=(key,value)=>{card.querySelector('[data-count="'+key+'"]').textContent=value};
    show('total',num(total)+' questões');
@@ -98,14 +130,14 @@ function filter(id,label,options,value,change,placeholder=''){
 }
 function switchMode(next){
  if(session&&!session.finished&&!confirm('Sair da sessão atual? Respostas de treino já corrigidas foram guardadas; o simulado não finalizado será descartado.'))return;
- clearInterval(clock);session=null;mode=next;area='all';difficulty='all';part='all';kind=next==='lei'?'flash':'all';article='';search='';amount='30';order=next==='lei'?'sequence':'random';renderSetup();
+ clearInterval(clock);session=null;mode=next;area='all';difficulty='all';part='all';kind='all';article='';search='';amount='all';order='sequence';renderSetup();
 }
 function renderSetup(){
  setHidden('session',true);setHidden('result',true);setHidden('setup',false);setHidden('loading',true);
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  const modes={
  bnq:['Banco Nacional de Questões','Questões por módulo','Versão 1.0 · Parte 1 (banco) e Parte 2 (teste seus conhecimentos). Feedback imediato por questão.'],
- lei:['Legislação vigente','Revisão por área do CTB','Leia cada dispositivo integralmente em cartões. Escolha um capítulo ou artigo e, quando quiser praticar, selecione palavras-chave, verdadeiro ou falso, associações ou múltipla escolha.'],
+ lei:['Legislação vigente','Revisão por área do CTB','Estude todos os capítulos, com cartões de leitura e questões. Se preferir, filtre por artigo ou formato de atividade.'],
  sim:['Modelo do exame teórico','Simulado de 30 questões','60 minutos, quatro alternativas e correção ao finalizar. Aproveitamento mínimo de 20 acertos. Sorteio da Parte 1, sem itens de placas que dependem de código. A distribuição de temas é aproximada, não oficial.'],
  errors:['Revisão de erros','Refaça o que errou','Itens que você errou na tentativa mais recente, incluindo os cartões que você marcou para revisar.']
  };
@@ -122,8 +154,8 @@ function renderSetup(){
  }
  if(mode!=='sim'){
    filter('search','Buscar assunto',null,search,v=>search=v,'Ex.: multa, rotatória');
-   filter('amount','Tamanho da sessão',[['10','10 itens'],['20','20 itens'],['30','30 itens'],['50','50 itens'],['100','100 itens'],['all','Todos disponíveis']],amount,v=>amount=v);
-   filter('order','Ordem',[['random','Aleatória'],['sequence','Sequencial']],order,v=>order=v);
+   filter('amount','Tamanho da sessão',[['all','Todos disponíveis'],['10','10 itens'],['20','20 itens'],['30','30 itens'],['50','50 itens'],['100','100 itens']],amount,v=>amount=v);
+   filter('order','Ordem',[['sequence','Sequencial'],['random','Aleatória']],order,v=>order=v);
  }
  const addArea=(id,label,n)=>{
    const b=el('button','area');b.type='button';b.dataset.area=id;b.setAttribute('aria-pressed',String(area===id));b.append(el('strong','',label),el('small','',num(n)+(mode==='lei'?' itens':' exercícios')));
@@ -143,7 +175,7 @@ function renderSetup(){
    }
    $('article-table').replaceChildren(index);
  }
- $('start').textContent=mode==='sim'?'Iniciar simulado →':'Iniciar estudo →';
+ $('start').textContent=mode==='sim'?'Iniciar simulado':'Iniciar estudo';
  refreshCount();updateDashboard();
 }
 function begin(list=null,sim=mode==='sim'){
@@ -152,12 +184,12 @@ function begin(list=null,sim=mode==='sim'){
   if(sim){let result=[];const counts=[8,5,12,5];for(let m=1;m<=4;m++)result.push(...shuffled(chosen.filter(q=>q.module===m)).slice(0,counts[m-1]));if(result.length<30)result.push(...shuffled(chosen.filter(q=>!result.includes(q))).slice(0,30-result.length));chosen=shuffled(result).slice(0,30)}
   else {
    chosen=order==='random'?shuffled(chosen):chosen.slice();
-   if(mode==='lei'&&kind==='practice'){
+   if(mode==='lei'&&kind==='practice'&&order==='random'){
      const groups=['keyword','tf','match','mc'].map(t=>chosen.filter(q=>q.type===t));
      chosen=[];let i=0;
      while(groups.some(g=>i<g.length)){for(const g of groups)if(i<g.length)chosen.push(g[i]);i++}
    }
-   if(mode==='lei'&&kind==='all'&&order==='sequence'){
+   if(mode==='lei'&&order==='sequence'){
      const positions=new Map(lawIndex.articles.map((a,i)=>[a.article,i]));
      chosen.sort((a,b)=>(positions.get(a.article)??Infinity)-(positions.get(b.article)??Infinity));
    }
@@ -216,7 +248,7 @@ function renderMatching(q, answer) {
    const controls=el('div','match-controls');
    const reset=el('button','secondary','Limpar associações');reset.type='button';reset.onclick=()=>{session.matches[q.id]={};delete session.selected[q.id];renderMatching(q)};
    const check=el('button','primary match-submit','Conferir associações');check.type='button';check.disabled=q.pairs.some((_,i)=>!state[i]);
-   check.onclick=()=>record(q,q.pairs.map((p,i)=>p.left+' → '+state[i]).join('\n'),q.pairs.every((p,i)=>state[i]===p.right));
+   check.onclick=()=>record(q,q.pairs.map((p,i)=>p.left+': '+state[i]).join('\n'),q.pairs.every((p,i)=>state[i]===p.right));
    controls.append(reset,check);box.append(controls);
  }
 }
@@ -254,13 +286,13 @@ function renderQuestion(focus=false){
  if(!session.sim&&shown&&!flash){
    const box=$('feedback');box.replaceChildren();box.className='feedback '+(answer?(answer.correct?'good':'bad'):'');
    box.append(el('h3','',answer?(answer.correct?'Resposta correta':'Vamos revisar'):'Resposta esperada'));
-   if(!answer?.correct)box.append(el('p','',q.correct));
+   if(!answer?.correct)box.append(el('p','',q.type==='match'?q.pairs.map(p=>p.left+': '+p.right).join('\n'):q.correct));
    box.append(el('p','',q.source==='bnq'?'Comentário do BNQ: '+q.comment:'Fundamento: '+q.comment));
    if(q.note)box.append(el('p','legal-note',q.note));
    if(q.source==='lei'){const a=el('a','','Consultar CTB atualizado');a.href=URL_CTB;a.target='_blank';a.rel='noopener';box.append(a)}
  }
  $('prev').disabled=session.i===0;
- $('next').textContent=flash&&!answer?(session.i===session.qs.length-1?'Lido · Concluir →':'Lido · Próximo →'):(session.i===session.qs.length-1?'Concluir →':'Próxima →');
+ $('next').textContent=flash&&!answer?(session.i===session.qs.length-1?'Lido · Concluir':'Lido · Próximo'):(session.i===session.qs.length-1?'Concluir':'Próxima');
  setHidden('clear',!session.sim);$('clear').disabled=!answer;
  const count=Object.keys(session.answers).length, measured=session.qs.filter(x=>x.type!=='flash'&&session.answers[x.id]), correct=measured.filter(x=>session.answers[x.id].correct).length;
  const read=session.qs.filter(x=>x.type==='flash'&&session.answers[x.id]?.correct).length;
@@ -303,7 +335,7 @@ function finish(timeout=false){
  if(exercises.length)result.append(el('p','muted',marked.length+' respondidas · '+(marked.length-correct)+' erros · '+(exercises.length-marked.length)+' em branco'+(timeout?' · Tempo esgotado':'')));
  const actions=el('div','result-actions');let b=el('button','primary','Voltar aos estudos');b.onclick=()=>{session=null;renderSetup()};actions.append(b);
  b=el('button','secondary','Revisar itens pendentes');b.disabled=!errors.length;b.onclick=()=>begin(errors.map(q=>byId.get(q.id)),false);actions.append(b);result.append(actions);
- if(errors.length){result.append(el('h3','','Revisão dos itens'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+(q.type==='flash'?'':' · '+q.question)),el('p','',q.type==='flash'?q.reading:'Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')));if(q.type!=='flash')d.append(el('p','','Gabarito/resposta: '+q.correct),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
+ if(errors.length){result.append(el('h3','','Revisão dos itens'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+(q.type==='flash'?'':' · '+q.question)),el('p','',q.type==='flash'?q.reading:'Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')));if(q.type!=='flash')d.append(el('p','','Gabarito/resposta: '+(q.type==='match'?q.pairs.map(p=>p.left+': '+p.right).join('\n'):q.correct)),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
  result.scrollIntoView({block:'start'});
 }
 function resumeBank(source, review=false){
@@ -314,6 +346,10 @@ function resumeBank(source, review=false){
  if(source==='lei')kind='practice';
  order='sequence';renderSetup();
  begin(items.slice(0,limit),false);
+}
+for(const level of DOMAIN_LEVELS){
+ const item=el('li','domain-key');item.dataset.level=level.key;
+ item.append(el('i','domain-dot'),el('span','',level.label),el('small','',level.range));$('domain-legend').append(item);
 }
 $('start').onclick=()=>begin();$('open-errors').onclick=()=>switchMode('errors');
 for(const b of document.querySelectorAll('[data-resume]'))b.onclick=()=>resumeBank(b.dataset.resume);
