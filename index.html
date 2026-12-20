@@ -548,7 +548,8 @@
       display: grid;
 
       grid-template-columns:
-        repeat(4, minmax(0, 1fr));
+        repeat(3, minmax(0, 1fr));
+      grid-auto-rows: 1fr;
 
       gap: 20px;
       align-items: stretch;
@@ -565,7 +566,10 @@
 
       position: relative;
 
+      width: 100%;
+      min-width: 0;
       min-height: 355px;
+      aspect-ratio: 1;
 
       padding: 30px;
 
@@ -1096,22 +1100,13 @@
     }
 
 
-    /* Fifth module: retain the portal's glass cards and balanced layout. */
     .card.ctb {
       --accent: #f0ab87;
       --accent-rgb: 240, 171, 135;
-      background: radial-gradient(circle at 75% 24%, rgba(240,171,135,.13), transparent 58%),
-                  linear-gradient(145deg, rgba(255,255,255,.075), rgba(255,255,255,.025));
     }
-    .card.ctb .oj-monogram { color: #f0ab87; font-size: clamp(90px, 10vw, 145px); }
-    .card.ctb .icon { font-size: 29px; }
-    @media (min-width: 901px) {
-      .grid { grid-template-columns: repeat(6, minmax(0,1fr)); }
-      .grid > .card { grid-column: span 2; }
-      .grid > .card:nth-last-child(-n+2) { grid-column: span 3; }
-    }
-    @media (min-width: 681px) and (max-width: 900px) {
-      .grid > .card.ctb { grid-column: 1 / -1; }
+
+    .card.ctb .card-image {
+      object-position: 64% center;
     }
 
   </style>
@@ -1490,6 +1485,23 @@
       </a>
 
 
+      <!-- Código de Trânsito Brasileiro -->
+      <a class="card ctb" href="./ctb/">
+        <img class="card-image" src="./ctb/estrada-romana.webp" alt="" decoding="async">
+        <div class="card-image-overlay" aria-hidden="true"></div>
+        <div class="icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7.5 4 3 20M16.5 4 21 20M12 5v2m0 4v2m0 4v3"/>
+          </svg>
+        </div>
+        <div class="card-content">
+          <h2>CTB</h2>
+          <p>Banco Nacional de Questões, legislação de trânsito e simulados da prova teórica.</p>
+          <div class="card-footer"><span class="start">COMEÇAR A ESTUDAR</span><span class="arrow" aria-hidden="true">→</span></div>
+        </div>
+      </a>
+
+
       <!-- ÁREA ADICIONAL -->
 
       <a
@@ -1541,18 +1553,6 @@
             <span class="start">ACESSAR BANCO</span>
             <span class="arrow" aria-hidden="true">→</span>
           </div>
-        </div>
-      </a>
-
-
-      <!-- Código de Trânsito Brasileiro · CNH -->
-      <a class="card ctb" href="./ctb/">
-        <div class="oj-monogram" aria-hidden="true">CTB</div>
-        <div class="icon" aria-hidden="true">◎</div>
-        <div class="card-content">
-          <h2>CTB · CNH</h2>
-          <p>Banco Nacional de Questões, legislação de trânsito e simulados da prova teórica.</p>
-          <div class="card-footer"><span class="start">COMEÇAR A ESTUDAR</span><span class="arrow" aria-hidden="true">→</span></div>
         </div>
       </a>
 
