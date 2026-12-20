@@ -36,3 +36,30 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 .match-target.incorrect{border-color:var(--bad);color:var(--bad);background:#442a32}
 .match-controls{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
 @media(max-width:550px){.reading{padding:12px 0;line-height:1.55}.match-row{grid-template-columns:1fr;gap:8px}.match-target{min-height:44px}.match-controls>*{flex:1}.question-meta{flex-wrap:wrap}.pill{white-space:normal}}
+
+/* Progresso por banco: verde (acerto), vermelho (erro), amarelo (pendente). */
+.progress-card{--progress-green:#54c98b;--progress-red:#ec6976;--progress-yellow:#f0c24b}
+.progress-charts{display:grid;gap:16px;margin-top:18px}
+.bank-progress{padding:16px 0;border:1px solid var(--border);border-radius:15px;background:#0b1626;min-width:0}
+.bank-progress h3{font-size:18px;text-align:center;margin:0 9px 3px}
+.bank-total{text-align:center;margin:0;font-size:12px}
+.progress-ring{--correct-end:0%;--error-end:0%;width:136px;aspect-ratio:1;margin:17px auto 19px;display:grid;place-items:center;border-radius:50%;position:relative;
+ background:conic-gradient(var(--progress-green) 0% var(--correct-end),var(--progress-red) var(--correct-end) var(--error-end),var(--progress-yellow) var(--error-end) 100%)}
+.progress-ring::before{content:"";position:absolute;inset:13px;border-radius:50%;background:#0b1626}
+.ring-center{display:grid;text-align:center;position:relative;z-index:1;line-height:1.15}
+.ring-center strong{font-family:"Playfair Display",Georgia,serif;font-weight:600;font-size:29px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ring-center span{font-size:11px;color:var(--muted);margin-top:4px}
+.progress-legend{display:grid;gap:9px;margin:0 13px}
+.progress-legend div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.progress-legend dt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.progress-legend dd{margin:0;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.progress-dot{display:inline-block;width:9px;height:9px;flex:0 0 9px;border-radius:50%}
+.progress-dot.green{background:var(--progress-green)}.progress-dot.red{background:var(--progress-red)}.progress-dot.yellow{background:var(--progress-yellow)}
+.bank-next{padding-top:11px;border-top:1px solid var(--border);font-size:11px;line-height:1.45;margin:13px 13px 10px;overflow-wrap:anywhere}
+.bank-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0 13px}
+.bank-actions .secondary{flex:1 1 80px;padding:7px 8px;font-size:11px;min-height:35px}
+.bank-actions .bank-error:not(:disabled){color:var(--progress-red)}
+.progress-card .small{margin-bottom:0}
+.progress-card .metric strong#read-count{font-size:17px;white-space:nowrap}
+@media(max-width:850px){.progress-card{display:block}.progress-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.progress-charts{grid-template-columns:1fr}.bank-progress{padding:15px 0}.progress-ring{width:144px}.bank-actions .secondary{font-size:12px}}
