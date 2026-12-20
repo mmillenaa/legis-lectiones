@@ -47,6 +47,13 @@ const updateDashboard=()=>{
  $('read-count').textContent=num(read)+' / '+num(readings.length);
  $('sim-count').textContent=num(history.sims);
 };
+function questionMastery(record){
+ const attempts=record?.attempts||0, correct=record?.correct||0;
+ if(!attempts)return {className:'history-unseen',detail:'Ainda não respondida'};
+ const ratio=correct*2===attempts?'history-half':correct*2>attempts?'history-mastered':'history-low';
+ const percentage=(100*correct/attempts).toLocaleString('pt-BR',{maximumFractionDigits:1});
+ return {className:ratio,detail:num(correct)+' de '+num(attempts)+' acertos ('+percentage+'%)'};
+}
 const stat=(q,isCorrect)=>{const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(isCorrect),last:isCorrect};save();updateDashboard()};
 const plateCodes=q=>String(q.plate||'').toUpperCase().match(/[A-Z]{1,3}-\d+[A-Z]?/g)||[];
 const plateReady=q=>plateCodes(q).length>0&&plateCodes(q).every(c=>plateMap[c]);
@@ -260,7 +267,22 @@ function renderQuestion(focus=false){
  $('session-bar').style.width=(count/session.qs.length*100)+'%';
  $('session-metrics').textContent=(session.qs.some(x=>x.type==='flash')?num(read)+' cartões lidos · ':'')+num(measured.length)+' questões respondidas'+(session.sim?'':' · '+num(correct)+' acertos');
  $('question-map').replaceChildren();
- session.qs.forEach((x,i)=>{const a=session.answers[x.id];const b=el('button',i===session.i?'current':'',String(i+1));if(a)b.classList.add(session.sim?'answered':a.correct?'good':'bad');b.setAttribute('aria-label',(x.type==='flash'?'Cartão ':'Questão ')+(i+1)+(a?', revisado':''));if(i===session.i)b.setAttribute('aria-current','step');b.onclick=()=>go(i);$('question-map').append(b)});
+ setHidden('mastery-legend',session.sim||!session.qs.some(x=>x.type!=='flash'));
+ session.qs.forEach((x,i)=>{
+   const a=session.answers[x.id],b=el('button',i===session.i?'current':'',String(i+1));
+   let detail=a?', revisado':'';
+   if(session.sim||x.type==='flash'){
+     if(a)b.classList.add(session.sim?'answered':a.correct?'good':'bad');
+   }else{
+     const mastery=questionMastery(history.items[x.id]);
+     b.classList.add(mastery.className);
+     detail=' · '+mastery.detail+(a?' · '+(a.correct?'Acerto nesta sessão':'Erro nesta sessão'):'');
+     b.title=titleFor(x)+' · '+mastery.detail;
+   }
+   b.setAttribute('aria-label',(x.type==='flash'?'Cartão ':'Questão ')+(i+1)+detail);
+   if(i===session.i)b.setAttribute('aria-current','step');
+   b.onclick=()=>go(i);$('question-map').append(b);
+ });
  if(focus){$('stem').focus({preventScroll:true});$('session').scrollIntoView({block:'start',behavior:'instant'})}
 }
 function go(i){if(!session||session.finished)return;if(i<0||i>=session.qs.length)return;session.i=i;renderQuestion(true)}

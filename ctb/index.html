@@ -105,7 +105,12 @@
       <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Revisar depois</button><button id="right" class="secondary success">Marcar como lido</button></div>
       <div class="session-nav"><button id="prev" class="secondary">← Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary">Próxima →</button></div>
     </article>
-    <aside class="panel navigator"><h3>Itens da sessão</h3><div id="question-map" class="question-map"></div><div id="session-metrics" class="muted"></div><button id="finish" class="secondary full">Finalizar</button></aside>
+    <aside class="panel navigator"><h3>Itens da sessão</h3><div id="mastery-legend" class="mastery-legend" aria-label="Histórico de acertos por questão" hidden>
+  <span><i class="mastery-dot purple"></i>Acima de 50%</span>
+  <span><i class="mastery-dot orange"></i>50%</span>
+  <span><i class="mastery-dot red"></i>Abaixo de 50%</span>
+  <span><i class="mastery-dot neutral"></i>Não respondida</span>
+</div><div id="question-map" class="question-map"></div><div id="session-metrics" class="muted"></div><button id="finish" class="secondary full">Finalizar</button></aside>
   </div>
 </section>
 <section id="result" class="panel result" hidden></section>

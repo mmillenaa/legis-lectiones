@@ -63,3 +63,13 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 .progress-card .metric strong#read-count{font-size:17px;white-space:nowrap}
 @media(max-width:850px){.progress-card{display:block}.progress-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:500px){.progress-charts{grid-template-columns:1fr}.bank-progress{padding:15px 0}.progress-ring{width:144px}.bank-actions .secondary{font-size:12px}}
+
+/* Desempenho acumulado de cada questão, independente da sessão atual. */
+.mastery-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0 0 13px;color:var(--muted);font-size:10px;line-height:1.3}
+.mastery-legend span{display:flex;align-items:center;gap:5px}
+.mastery-dot{width:9px;height:9px;border-radius:50%;flex:0 0 9px;background:#334155}
+.mastery-dot.purple{background:#b59af6}.mastery-dot.orange{background:#f5a45b}.mastery-dot.red{background:#ec6976}
+.question-map .history-mastered{color:#eee6ff;background:#493476;border-color:#a98cec}
+.question-map .history-half{color:#ffdab1;background:#603c21;border-color:#e9a25f}
+.question-map .history-low{color:#ffd7da;background:#63303a;border-color:#ec6976}
+.question-map .history-unseen{color:var(--muted);background:#0b1727;border-color:var(--border)}
