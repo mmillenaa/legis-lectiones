@@ -39,6 +39,18 @@ function makeAttempt(sim,timeout,now=Date.now()){
  const modules=Object.entries(MODULES).map(([id,name])=>{const items=sim.qs.filter(q=>String(q.module)===id),good=items.filter(q=>sim.answers[q.id]?.correct===true).length,bad=items.filter(q=>sim.answers[q.id]?.correct===false).length;return {id,name,total:items.length,correct:good,errors:bad,blank:items.length-good-bad}}).filter(m=>m.total);
  return {number:history.sims+1,finishedAt:new Date(now).toISOString(),total,correct,errors:answered-correct,blank:total-answered,modules,seconds:Math.max(0,Math.min(3600,Math.round((now-started)/1000))),timeout:!!timeout};
 }
+function renderAchievements(){
+ const section=$('achievements'),list=$('achievement-list');
+ section.hidden=mode!=='bnq';list.replaceChildren();
+ if(mode!=='bnq')return;
+ for(const m of MEDALS){
+   const count=history.simAttempts.filter(a=>medalFor(a.correct,a.total)?.key===m.key).length;
+   if(!count)continue;
+   const item=el('span','achievement-item');item.title=m.name+' · '+num(count)+'x';item.setAttribute('aria-label',m.name+', '+num(count)+' conquistas');
+   item.append(medalArt(m,true),el('span','achievement-count',num(count)+'x'));list.append(item);
+ }
+ section.hidden=!list.childElementCount;
+}
 function renderMedalPanel(){
  const attempts=history.simAttempts;
  const best=attempts.reduce((top,a)=>!top||a.correct*top.total>top.correct*a.total?a:top,null);
@@ -184,6 +196,7 @@ const updateDashboard=()=>{
  $('resume-reading').textContent=nextReading?'Retomar leitura':'Reler do início';
  $('resume-reading').disabled=!total;
  $('sim-count').textContent=num(history.sims);
+ renderAchievements();
  document.querySelector('.progress-card').dataset.mode=mode;
 };
 const isRead=q=>history.items[q.id]?.last===true;
