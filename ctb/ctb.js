@@ -3,10 +3,85 @@
 const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const KEY='legis-lectiones:ctb:v1';const MODULES={1:'Placas, cores e caminhos',2:'Escolhas e consequências',3:'Na direção da segurança',4:'Cuidar, agir e preservar'};
 const URL_CTB='https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html';
-let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='all',order='sequence',session=null,clock=null;
-try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0};}catch{}
+let history={items:{},sims:0,simAttempts:[]}, plateMap={}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='all',order='sequence',session=null,clock=null;
+try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0,simAttempts:Array.isArray(stored.simAttempts)?stored.simAttempts.filter(a=>a&&Number.isInteger(a.total)&&a.total>0&&Number.isInteger(a.correct)&&a.correct>=0&&a.correct<=a.total):[]};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history))}catch{}};
 const num=n=>n.toLocaleString('pt-BR');
+const MEDALS=[
+ {key:'titanium',name:'Titanium',range:'100%',color:'#9ec5ec'},
+ {key:'diamante',name:'Diamante',range:'Acima de 95% e abaixo de 100%',color:'#c4d9ed'},
+ {key:'ouro',name:'Ouro',range:'85–90%',color:'#e6bf78'},
+ {key:'prata',name:'Prata',range:'75–85%',color:'#b4c2ce'},
+ {key:'rubi',name:'Rubi',range:'65–75%',color:'#ed6b86'},
+ {key:'esmeralda',name:'Esmeralda',range:'40–50%',color:'#67ccaa'},
+ {key:'bronze',name:'Bronze',range:'20–30%',color:'#c68558'}
+];
+function medalFor(correct,total){
+ if(!total)return null;
+ const n=100*correct;
+ const key=correct===total?'titanium':n>95*total?'diamante':n>=85*total&&n<=90*total?'ouro':n>=75*total&&n<=85*total?'prata':n>=65*total&&n<=75*total?'rubi':n>=40*total&&n<=50*total?'esmeralda':n>=20*total&&n<=30*total?'bronze':null;
+ return MEDALS.find(m=>m.key===key)||null;
+}
+const attemptPercent=a=>formatPercent(a.correct,a.total);
+function durationLabel(seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return '—';
+ const s=Math.floor(seconds);return Math.floor(s/60)+'min '+String(s%60).padStart(2,'0')+'s';
+}
+function medalArt(m,small=false){
+ const wrap=el('span','medal-art'+(small?' medal-art-small':''));
+ if(!m){wrap.classList.add('medal-empty');wrap.textContent='—';return wrap}
+ wrap.style.setProperty('--medal-color',m.color);
+ const img=el('img');img.src='badges/badge_'+m.key+'.webp';img.alt='';img.width=512;img.height=512;img.loading='lazy';wrap.append(img);return wrap;
+}
+function makeAttempt(sim,timeout,now=Date.now()){
+ const total=sim.qs.length,answered=sim.qs.filter(q=>sim.answers[q.id]).length,correct=sim.qs.filter(q=>sim.answers[q.id]?.correct===true).length;
+ const started=Number.isFinite(sim.startedAt)?sim.startedAt:now;
+ const modules=Object.entries(MODULES).map(([id,name])=>{const items=sim.qs.filter(q=>String(q.module)===id),good=items.filter(q=>sim.answers[q.id]?.correct===true).length,bad=items.filter(q=>sim.answers[q.id]?.correct===false).length;return {id,name,total:items.length,correct:good,errors:bad,blank:items.length-good-bad}}).filter(m=>m.total);
+ return {number:history.sims+1,finishedAt:new Date(now).toISOString(),total,correct,errors:answered-correct,blank:total-answered,modules,seconds:Math.max(0,Math.min(3600,Math.round((now-started)/1000))),timeout:!!timeout};
+}
+function renderMedalPanel(){
+ const attempts=history.simAttempts;
+ const best=attempts.reduce((top,a)=>!top||a.correct*top.total>top.correct*a.total?a:top,null);
+ $('medal-count').textContent=num(attempts.filter(a=>medalFor(a.correct,a.total)).length);
+ $('medal-best').textContent=best?attemptPercent(best):'—';
+ $('medal-attempt-count').textContent=num(history.sims);
+ const grid=$('medal-grid');grid.replaceChildren();
+ for(const m of MEDALS){
+   const count=attempts.filter(a=>medalFor(a.correct,a.total)?.key===m.key).length;
+   const card=el('article','medal-card'+(count?' earned':' locked'));card.style.setProperty('--medal-color',m.color);
+   card.append(medalArt(m),el('span','medal-quantity','×'+num(count)),el('h3','',m.name),el('p','medal-range',m.range));grid.append(card);
+ }
+ const log=$('attempt-list');log.replaceChildren();
+ $('attempt-empty').hidden=attempts.length>0;
+ const legacy=Math.max(0,history.sims-attempts.length);
+ $('attempt-legacy').hidden=!legacy;
+ $('attempt-legacy').textContent=legacy?num(legacy)+' '+(legacy===1?'simulado anterior sem resultado detalhado.':'simulados anteriores sem resultados detalhados.')+' O histórico de notas começa nesta atualização.':'';
+ for(const a of attempts.slice().reverse()){
+   const m=medalFor(a.correct,a.total),row=el('article','attempt-row');
+   if(m)row.style.setProperty('--medal-color',m.color);
+   const details=el('div','attempt-details'),validDate=new Date(a.finishedAt);
+   const date=Number.isNaN(validDate.getTime())?'':new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'}).format(validDate);
+   details.append(el('strong','attempt-name',m?m.name:'Sem medalha'),el('span','muted attempt-date','Tentativa '+num(a.number||0)+(date?' · '+date:'')));
+   details.append(el('span','attempt-stats',num(a.correct)+' acertos · '+num(a.errors||0)+' erros · '+num(a.blank||0)+' em branco · '+durationLabel(a.seconds)+(a.timeout?' · Tempo esgotado':'')));
+   const score=el('div','attempt-score');score.append(el('strong','',attemptPercent(a)),el('span',a.correct>=20?'success':'error',a.correct>=20?'Aprovado':'Não aprovado'));
+   row.append(medalArt(m,true),details,score);
+   if(Array.isArray(a.modules)&&a.modules.length){
+     const breakdown=el('details','attempt-modules');breakdown.append(el('summary','','Desempenho por módulo'));
+     for(const item of a.modules){const line=el('div','attempt-module');line.append(el('span','',item.name),el('strong','',num(item.correct)+'/'+num(item.total)+' · '+formatPercent(item.correct,item.total)));breakdown.append(line)}
+     row.append(breakdown);
+   }
+   log.append(row);
+ }
+}
+function resultMedal(attempt){
+ const m=medalFor(attempt.correct,attempt.total),card=el('div','result-medal'+(m?' earned':''));
+ if(m)card.style.setProperty('--medal-color',m.color);
+ const details=el('div','result-medal-text');
+ details.append(el('h3','',m?'Medalha conquistada: '+m.name:'Tentativa registrada'),el('p','muted',attemptPercent(attempt)+' · '+durationLabel(attempt.seconds)));
+ if(!m)details.append(el('p','muted','Resultado fora das faixas de medalha.'));
+ card.append(medalArt(m),details);return card;
+}
+
 const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const shuffled=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
 const load=async path=>{const r=await fetch(path);if(!r.ok)throw new Error(path+' (HTTP '+r.status+')');return r.json()};
@@ -178,6 +253,8 @@ function switchMode(next){
 }
 function renderSetup(){
  setHidden('session',true);setHidden('result',true);setHidden('setup',false);setHidden('loading',true);
+ $('setup').classList.toggle('sim-setup',mode==='sim');setHidden('medal-panel',mode!=='sim');
+ if(mode==='sim')renderMedalPanel();
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  const modes={
  bnq:['Banco Nacional de Questões','Questões por módulo','Versão 1.0 · Parte 1 (banco) e Parte 2 (teste seus conhecimentos). Feedback imediato por questão.'],
@@ -245,7 +322,7 @@ function begin(list=null,sim=mode==='sim'){
    if(amount!=='all')chosen=chosen.slice(0,+amount);
   }
  }
- session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,deadline:sim?Date.now()+3600*1000:null,finished:false};session.reader=!sim&&session.qs.every(q=>q.type==='flash');
+ session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,startedAt:Date.now(),deadline:sim?Date.now()+3600*1000:null,finished:false};session.reader=!sim&&session.qs.every(q=>q.type==='flash');
  if(session.reader){
    for(const q of session.qs)if(isRead(q))session.answers[q.id]={value:'Lido',correct:true};
    const first=session.qs.findIndex(q=>!isRead(q));if(first>=0)session.i=first;
@@ -422,17 +499,22 @@ function finish(timeout=false){
  const n=session.qs.length,answered=Object.keys(session.answers).length;
  if(!timeout&&session.sim&&answered<n&&!confirm('Há '+(n-answered)+' questões sem resposta. Finalizar mesmo assim?'))return;
  if(!timeout&&!session.sim&&answered<n&&!confirm('Concluir a sessão com '+(n-answered)+' itens pendentes?'))return;
- session.finished=true;clearInterval(clock);if(session.sim){session.qs.forEach(q=>{const a=session.answers[q.id];if(a)stat(q,a.correct)});history.sims++;save();updateDashboard()}
+ const attempt=session.sim?makeAttempt(session,timeout):null;
+ session.finished=true;clearInterval(clock);
+ if(session.sim){
+   session.qs.forEach(q=>{const a=session.answers[q.id];if(a){const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(a.correct),last:a.correct}}});
+   history.sims++;history.simAttempts.push(attempt);save();updateDashboard();renderMedalPanel();
+ }
  const exercises=session.qs.filter(q=>q.type!=='flash'), marked=exercises.filter(q=>session.answers[q.id]), correct=marked.filter(q=>session.answers[q.id].correct).length;
  const flashes=session.qs.filter(q=>q.type==='flash'), read=flashes.filter(q=>session.answers[q.id]?.correct).length;
  const errors=session.qs.filter(q=>!session.answers[q.id]?.correct),denom=session.sim?n:marked.length;
  setHidden('session',true);setHidden('result',false);
  const result=$('result');result.replaceChildren(el('div','eyebrow',session.sim?'Resultado do simulado':'Sessão concluída'),el('h2','',exercises.length?'Seu desempenho':'Leitura concluída'),el('div','result-score',exercises.length?correct+' / '+denom:read+' / '+flashes.length));
  const status=el('p','result-status '+(session.sim?(correct>=20?'success':'error'):''),session.sim?(correct>=20?'Aprovada no simulado':'Abaixo do mínimo de 20 acertos'):(exercises.length?(denom?Math.round(correct/denom*100)+'% de aproveitamento':'Nenhuma questão respondida'):'Cartões lidos'));
- result.append(status);
+ result.append(status);if(attempt)result.append(resultMedal(attempt));
  if(flashes.length)result.append(el('p','muted',read+' de '+flashes.length+' cartões lidos · '+(flashes.length-read)+' para revisar'));
  if(exercises.length)result.append(el('p','muted',marked.length+' respondidas · '+(marked.length-correct)+' erros · '+(exercises.length-marked.length)+' em branco'+(timeout?' · Tempo esgotado':'')));
- const actions=el('div','result-actions');let b=el('button','primary','Voltar aos estudos');b.onclick=()=>{session=null;renderSetup()};actions.append(b);
+ const actions=el('div','result-actions');let b=el('button','primary',session.sim?'Ver painel de medalhas':'Voltar aos estudos');b.onclick=()=>{session=null;renderSetup()};actions.append(b);
  b=el('button','secondary','Revisar itens pendentes');b.disabled=!errors.length;b.onclick=()=>begin(errors.map(q=>byId.get(q.id)),false);actions.append(b);result.append(actions);
  if(errors.length){result.append(el('h3','','Revisão dos itens'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+(q.type==='flash'?'':' · '+q.question)),el('p','',q.type==='flash'?q.reading:'Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')));if(q.type!=='flash')d.append(el('p','','Gabarito/resposta: '+(q.type==='match'?q.pairs.map(p=>p.left+': '+p.right).join('\n'):q.correct)),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
  result.scrollIntoView({block:'start'});

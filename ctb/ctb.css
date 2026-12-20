@@ -142,3 +142,58 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 .module-meter{margin:7px 0 0;height:9px}
 .progress-card[data-mode="lei"] .progress-charts{grid-template-columns:1fr}
 @media(max-width:550px){.area[data-domain-module],.law-path{min-height:0}}
+
+/* Galeria de medalhas do simulado. */
+.sim-setup .dashboard{grid-template-columns:1fr}
+.sim-setup .progress-card{display:none}
+.medal-panel{margin-top:16px;padding:clamp(17px,3vw,30px)}
+.medal-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:12px 25px;flex-wrap:wrap;margin-bottom:18px}
+.medal-panel-heading h2{margin:0 0 5px}
+.medal-panel-heading p{margin:0;font-size:13px}
+.medal-summary{display:flex;gap:12px 23px;flex-wrap:wrap}
+.medal-summary>div{display:grid;gap:2px;min-width:59px}
+.medal-summary strong{font:600 26px "Playfair Display",Georgia,serif;color:var(--gold);font-variant-numeric:tabular-nums}
+.medal-summary span{color:var(--muted);font-size:11px}
+.medal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+.medal-card{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:190px;padding:12px 8px 13px;text-align:center;border:1px solid var(--border);border-radius:16px;background:radial-gradient(ellipse at 50% 32%,color-mix(in srgb,var(--medal-color) 9%,transparent),transparent 68%),#0b1626}
+.medal-card.earned{border-color:color-mix(in srgb,var(--medal-color) 45%,transparent)}
+.medal-card h3{font:600 17px "Playfair Display",Georgia,serif;color:var(--medal-color);margin:4px 0}
+.medal-range{font-size:10px;line-height:1.35;color:var(--muted);margin:0;min-height:28px}
+.medal-quantity{position:absolute;top:8px;right:8px;z-index:2;padding:3px 7px;border:1px solid color-mix(in srgb,var(--medal-color) 32%,transparent);border-radius:20px;background:#0b1626d9;color:var(--medal-color);font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+.medal-art{position:relative;display:grid;place-items:center;width:min(100%,142px);aspect-ratio:1;isolation:isolate;flex-shrink:0}
+.medal-art img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 5px 9px #0008)}
+.medal-art::before,.medal-art::after{content:"";position:absolute;z-index:0;inset:14%;border-radius:50%;background:radial-gradient(ellipse,color-mix(in srgb,var(--medal-color) 40%,transparent),transparent 68%);filter:blur(12px);opacity:.45;pointer-events:none}
+.medal-art::after{inset:8% 20% 14% 10%;background:radial-gradient(ellipse at 36% 61%,color-mix(in srgb,var(--medal-color) 33%,transparent),transparent 68%);opacity:.26}
+.earned .medal-art::before{animation:medal-breathe 4.8s ease-in-out infinite alternate}
+.earned .medal-art::after{animation:medal-mist 6s ease-in-out infinite alternate}
+.locked .medal-art img{opacity:.5;filter:saturate(.58) drop-shadow(0 4px 8px #0008)}
+.locked .medal-art::before,.locked .medal-art::after{opacity:.12}
+@keyframes medal-breathe{0%{transform:scale(.82);opacity:.35}100%{transform:scale(1.16);opacity:.75}}
+@keyframes medal-mist{0%{transform:translate(-7%,6%) scale(.9) rotate(-10deg);opacity:.18}100%{transform:translate(8%,-7%) scale(1.14) rotate(12deg);opacity:.5}}
+.medal-rule{font-size:11px;margin:12px 0 24px}
+.attempt-header{border-top:1px solid var(--border);padding-top:18px}
+.attempt-header h2{font-size:23px;margin:0 0 10px}
+.attempt-list{display:grid;gap:8px}
+.attempt-empty{padding:16px;border:1px dashed var(--border);border-radius:12px;margin:0}
+.attempt-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:9px 13px;background:#0b1626;border:1px solid var(--border);border-radius:14px}
+.medal-art-small{width:64px}
+.medal-art-small::before,.medal-art-small::after{filter:blur(6px)}
+.medal-empty{color:var(--muted);font-size:24px;opacity:.6}
+.medal-empty::before,.medal-empty::after{display:none}
+.attempt-details{display:grid;min-width:0;gap:3px}
+.attempt-name{color:var(--medal-color,var(--ink));font-size:15px}
+.attempt-date,.attempt-stats{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.attempt-stats{color:var(--muted)}
+.attempt-score{display:grid;text-align:right;white-space:nowrap;gap:2px}
+.attempt-score strong{font:600 22px "Playfair Display",Georgia,serif;color:var(--medal-color,var(--ink))}
+.attempt-score span{font-size:11px}
+.result-medal{display:flex;gap:14px;align-items:center;margin:18px 0;padding:15px;border-radius:15px;background:#0b1626;border:1px solid var(--border)}
+.result-medal .medal-art{width:110px}
+.result-medal h3{color:var(--medal-color,var(--ink));margin:0 0 5px}
+.result-medal p{margin:3px 0;font-size:13px}
+@media(max-width:1000px){.medal-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:620px){.medal-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.medal-card{min-height:145px;padding:9px 6px}.medal-card h3{font-size:15px}.medal-range{font-size:10px}.medal-art{width:min(100%,112px)}.medal-summary{gap:16px}.attempt-row{grid-template-columns:46px minmax(0,1fr) auto;gap:8px;padding:8px}.medal-art-small{width:46px}.attempt-score strong{font-size:18px}.attempt-score span{font-size:10px}.attempt-stats,.attempt-date{font-size:10px}.result-medal .medal-art{width:80px}}
+@media(max-width:360px){.medal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.attempt-row{grid-template-columns:38px minmax(0,1fr)}.attempt-score{grid-column:2;text-align:left;display:flex;align-items:center;gap:8px}.medal-art-small{width:38px}}
+@media(prefers-reduced-motion:reduce){.earned .medal-art::before,.earned .medal-art::after{animation:none}}
+
+.attempt-modules{grid-column:2/-1;padding:8px 0 2px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}.attempt-modules summary{cursor:pointer;color:var(--gold)}.attempt-module{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 10px;margin:7px 0}.attempt-module strong{color:var(--ink);font-variant-numeric:tabular-nums}
