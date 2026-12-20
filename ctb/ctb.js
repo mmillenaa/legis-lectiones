@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const KEY='legis-lectiones:ctb:v1';const MODULES={1:'Placas, cores e caminhos',2:'Escolhas e consequências',3:'Na direção da segurança',4:'Cuidar, agir e preservar'};
 const URL_CTB='https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html';
-let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, articleTexts={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='all',order='sequence',session=null,clock=null;
+let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='all',order='sequence',session=null,clock=null;
 try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history))}catch{}};
 const num=n=>n.toLocaleString('pt-BR');
@@ -20,8 +20,7 @@ function bankProgress(items, records){
 function pendingQuestions(source, review=false){
  const items=bankQuestions(source).filter(q=>review?history.items[q.id]?.last===false:typeof history.items[q.id]?.last!=='boolean');
  if(source==='lei'){
-   const positions=new Map(lawIndex.articles.map((a,i)=>[a.article,i]));
-   items.sort((a,b)=>(positions.get(a.article)??Infinity)-(positions.get(b.article)??Infinity));
+   return legalSequence(items);
  }
  return items;
 }
@@ -41,8 +40,7 @@ function domainLevel({total,correct,errors}){
  const score=correct*100;
  return DOMAIN_LEVELS[correct===total?7:score>95*total?6:score>=90*total?5:score>=70*total?4:score>50*total?3:score>20*total?2:1];
 }
-function updateDomain(source,progress){
- const card=document.querySelector('[data-domain-bank="'+source+'"]');
+function updateDomain(card,progress){
  const level=domainLevel(progress), {total,correct,errors}=progress;
  const score=total?100*correct/total:0;
  const pct=score.toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
@@ -56,11 +54,11 @@ function updateDomain(source,progress){
  meter.setAttribute('aria-valuetext',level.key==='unknown'?level.label:level.label+' · '+pct);
 }
 const updateDashboard=()=>{
- for(const card of document.querySelectorAll('.bank-progress')){
+ for(const card of document.querySelectorAll('.bank-progress[data-bank]')){
    const source=card.dataset.bank;
    const progress=bankProgress(bankQuestions(source),history.items);
    const {total,correct,errors,unseen}=progress;
-   updateDomain(source,progress);
+   card.hidden=mode==='bnq'&&source!=='bnq'||mode==='lei'&&source!=='lei';
    const percentage=n=>total?100*n/total:0;
    const show=(key,value)=>{card.querySelector('[data-count="'+key+'"]').textContent=value};
    show('total',num(total)+' questões');
@@ -74,11 +72,41 @@ const updateDashboard=()=>{
    card.querySelector('[data-resume]').disabled=!unseen;
    card.querySelector('[data-review]').disabled=!errors;
  }
- const readings=questions.filter(q=>q.type==='flash');
- const read=readings.filter(q=>history.items[q.id]?.last===true).length;
- $('read-count').textContent=num(read)+' / '+num(readings.length);
+ for(const card of $('area-list').querySelectorAll('[data-domain-module]')){
+   const items=bankQuestions('bnq').filter(q=>String(q.module)===card.dataset.domainModule);
+   updateDomain(card,bankProgress(items,history.items));
+ }
+ const readings=readingCards(),read=readings.filter(q=>isRead(q)).length,total=readings.length;
+ const percent=total?100*read/total:0;
+ $('reading-progress').hidden=mode!=='lei';
+ $('reading-total').textContent=num(total)+' cartões';
+ $('reading-percent').textContent=percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+ $('reading-done').textContent=num(read);$('reading-pending').textContent=num(total-read);
+ $('reading-ring').style.setProperty('--correct-end',percent+'%');
+ $('reading-ring').style.setProperty('--error-end',percent+'%');
+ $('reading-ring').setAttribute('aria-label',num(read)+' de '+num(total)+' cartões lidos');
+ const nextReading=readings.find(q=>!isRead(q));
+ $('reading-next').textContent=nextReading?'Próximo cartão: '+titleFor(nextReading):'Leitura concluída.';
+ $('resume-reading').textContent=nextReading?'Retomar leitura':'Reler do início';
+ $('resume-reading').disabled=!total;
+ $('read-count').textContent=num(read)+' / '+num(total);
+ $('law-practice-total').textContent=num(bankQuestions('lei').length)+' questões';
+ $('law-reading-total').textContent=num(total)+' cartões de leitura';
  $('sim-count').textContent=num(history.sims);
+ document.querySelector('.progress-card').dataset.mode=mode;
 };
+const isRead=q=>history.items[q.id]?.last===true;
+const readingCards=()=>legalSequence(questions.filter(q=>q.source==='lei'&&q.type==='flash'));
+function legalSequence(items){
+ const chapters=new Map(Object.keys(lawIndex.chapters||{}).map((c,i)=>[c,i]));
+ const articles=new Map((lawIndex.articles||[]).map((a,i)=>[a.article,i]));
+ return items.slice().sort((a,b)=>(chapters.get(a.chapter)??Infinity)-(chapters.get(b.chapter)??Infinity)||(articles.get(a.article)??Infinity)-(articles.get(b.article)??Infinity));
+}
+function chapterReading(chapter){
+ const cards=readingCards().filter(q=>q.chapter===chapter);
+ return {total:cards.length,read:cards.filter(isRead).length};
+}
+function chapterLabel(chapter){return chapter==='Anexo I'?'Anexo I — Conceitos e definições':'Capítulo '+chapter+' — '+(lawIndex.chapters[chapter]||'').toLocaleLowerCase('pt-BR').replace(/^./,v=>v.toUpperCase())}
 function questionMastery(record){
  const attempts=record?.attempts||0, correct=record?.correct||0;
  if(!attempts)return {className:'history-unseen',detail:'Ainda não respondida'};
@@ -130,43 +158,54 @@ function filter(id,label,options,value,change,placeholder=''){
 }
 function switchMode(next){
  if(session&&!session.finished&&!confirm('Sair da sessão atual? Respostas de treino já corrigidas foram guardadas; o simulado não finalizado será descartado.'))return;
- clearInterval(clock);session=null;mode=next;area='all';difficulty='all';part='all';kind='all';article='';search='';amount='all';order='sequence';renderSetup();
+ clearInterval(clock);clearCelebration();session=null;mode=next;area='all';difficulty='all';part='all';kind=next==='lei'?'practice':'all';article='';search='';amount='all';order='sequence';renderSetup();
 }
 function renderSetup(){
  setHidden('session',true);setHidden('result',true);setHidden('setup',false);setHidden('loading',true);
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  const modes={
  bnq:['Banco Nacional de Questões','Questões por módulo','Versão 1.0 · Parte 1 (banco) e Parte 2 (teste seus conhecimentos). Feedback imediato por questão.'],
- lei:['Legislação vigente','Revisão por área do CTB','Estude todos os capítulos, com cartões de leitura e questões. Se preferir, filtre por artigo ou formato de atividade.'],
+ lei:['Legislação vigente','Revisão por área do CTB','Escolha entre a resolução sequencial de questões e a leitura dos dispositivos da lei.'],
  sim:['Modelo do exame teórico','Simulado de 30 questões','60 minutos, quatro alternativas e correção ao finalizar. Aproveitamento mínimo de 20 acertos. Sorteio da Parte 1, sem itens de placas que dependem de código. A distribuição de temas é aproximada, não oficial.'],
  errors:['Revisão de erros','Refaça o que errou','Itens que você errou na tentativa mais recente, incluindo os cartões que você marcou para revisar.']
  };
  const [label,heading,description]=modes[mode];$('mode-label').textContent=label;$('mode-title').textContent=heading;$('mode-description').textContent=description;
  $('filters').replaceChildren();$('area-list').replaceChildren();
- setHidden('article-index',mode!=='lei');
+ setHidden('article-index',mode!=='lei'||kind!=='flash');
+ setHidden('domain-legend',mode!=='bnq');
+ setHidden('law-paths',mode!=='lei');
+ for(const b of $('law-paths').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.kind===kind));
  if(mode==='bnq'){
    filter('difficulty','Dificuldade',[['all','Todas'],['Fácil','Fácil'],['Intermediário','Intermediária'],['Difícil','Difícil']],difficulty,v=>difficulty=v);
    filter('part','Origem',[['all','Banco + exercícios'],['1','Parte 1 · Banco'],['2','Parte 2 · Treino']],part,v=>part=v);
  }
  if(mode==='lei'){
-   filter('kind','Formato',[['flash','Cartões de leitura'],['practice','Treino variado'],['keyword','Palavras-chave'],['tf','Verdadeiro ou falso'],['match','Arrastar e associar'],['mc','Múltipla escolha'],['all','Leitura e treino']],kind,v=>kind=v);
-   filter('article','Artigo',null,article,v=>article=v,'Ex.: 261, 148-A');
+   const items=questions.filter(q=>q.source==='lei'&&(kind==='flash'?q.type==='flash':q.type!=='flash'));
+   const chapters=Object.keys(lawIndex.chapters).filter(k=>items.some(q=>q.chapter===k));
+   filter('chapter','Capítulo',[['all','Todos os capítulos'],...chapters.map(k=>[k,chapterLabel(k)])],area,v=>{area=v;article=''});
+   if(kind==='flash')filter('article','Artigo (opcional)',null,article,v=>article=v,'Ex.: 261, 148-A');
  }
- if(mode!=='sim'){
+ if(mode!=='sim'&&mode!=='lei'){
    filter('search','Buscar assunto',null,search,v=>search=v,'Ex.: multa, rotatória');
    filter('amount','Tamanho da sessão',[['all','Todos disponíveis'],['10','10 itens'],['20','20 itens'],['30','30 itens'],['50','50 itens'],['100','100 itens']],amount,v=>amount=v);
    filter('order','Ordem',[['sequence','Sequencial'],['random','Aleatória']],order,v=>order=v);
  }
  const addArea=(id,label,n)=>{
    const b=el('button','area');b.type='button';b.dataset.area=id;b.setAttribute('aria-pressed',String(area===id));b.append(el('strong','',label),el('small','',num(n)+(mode==='lei'?' itens':' exercícios')));
+   if(mode==='bnq'&&id!=='all'){
+     b.dataset.domainModule=id;b.dataset.level='unknown';
+     const line=el('span','module-domain-label');const status=el('span','','Indeterminado');status.setAttribute('data-domain-status','');const pct=el('strong','','—');pct.setAttribute('data-domain-percent','');line.append(status,pct);
+     const bar=el('span','domain-meter module-meter');bar.setAttribute('role','meter');bar.setAttribute('aria-label','Domínio de '+label);bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax','100');bar.setAttribute('aria-valuenow','0');bar.append(el('span','module-fill'));
+     const count=el('span','module-domain-count');count.setAttribute('data-domain-count','');
+     b.append(line,bar,count);
+   }
    b.addEventListener('click',()=>{area=id;for(const e of $('area-list').querySelectorAll('button'))e.setAttribute('aria-pressed',String(e.dataset.area===area));refreshCount()});$('area-list').append(b)
  };
  if(mode==='bnq'){
    const b=questions.filter(q=>q.source==='bnq');addArea('all','Todos os módulos',b.length);for(const [i,t] of Object.entries(MODULES))addArea(i,t,b.filter(q=>q.module===+i).length);
  }
  if(mode==='lei'){
-   const l=questions.filter(q=>q.source==='lei'&&q.type==='flash');addArea('all','Todos os capítulos',l.length);
-   for(const [k,t] of Object.entries(lawIndex.chapters))addArea(k,k==='Anexo I'?'Anexo I · Conceitos e definições':k+' · '+t.toLocaleLowerCase('pt-BR').replace(/^./,s=>s.toUpperCase()),l.filter(q=>q.chapter===k).length);
+
    const index=el('div','coverage');
    for(const a of lawIndex.articles){
       const b=el(a.count?'button':'div','coverage-item');b.append(el('strong','','Art. '+a.article),el('span','',a.count?num(a.count)+' cartões':a.status));
@@ -175,7 +214,7 @@ function renderSetup(){
    }
    $('article-table').replaceChildren(index);
  }
- $('start').textContent=mode==='sim'?'Iniciar simulado':'Iniciar estudo';
+ $('start').textContent=mode==='sim'?'Iniciar simulado':mode==='lei'?(kind==='flash'?'Iniciar leitura':'Resolver questões'):'Iniciar estudo';
  refreshCount();updateDashboard();
 }
 function begin(list=null,sim=mode==='sim'){
@@ -189,14 +228,16 @@ function begin(list=null,sim=mode==='sim'){
      chosen=[];let i=0;
      while(groups.some(g=>i<g.length)){for(const g of groups)if(i<g.length)chosen.push(g[i]);i++}
    }
-   if(mode==='lei'&&order==='sequence'){
-     const positions=new Map(lawIndex.articles.map((a,i)=>[a.article,i]));
-     chosen.sort((a,b)=>(positions.get(a.article)??Infinity)-(positions.get(b.article)??Infinity));
-   }
+   if(mode==='lei'&&order==='sequence')chosen=legalSequence(chosen);
    if(amount!=='all')chosen=chosen.slice(0,+amount);
   }
  }
- session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,deadline:sim?Date.now()+3600*1000:null,finished:false};setHidden('setup',true);setHidden('result',true);setHidden('session',false);setHidden('timer',!sim);
+ session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,deadline:sim?Date.now()+3600*1000:null,finished:false};session.reader=!sim&&session.qs.every(q=>q.type==='flash');
+ if(session.reader){
+   for(const q of session.qs)if(isRead(q))session.answers[q.id]={value:'Lido',correct:true};
+   const first=session.qs.findIndex(q=>!isRead(q));if(first>=0)session.i=first;
+ }
+ setHidden('setup',true);setHidden('result',true);setHidden('session',false);setHidden('timer',!sim);clearCelebration();
  if(sim){tick();clearInterval(clock);clock=setInterval(tick,1000)}renderQuestion(true);
 }
 function tick(){
@@ -260,9 +301,9 @@ function renderQuestion(focus=false){
  $('stem').textContent=q.question;
  $('context').textContent=q.context||'';setHidden('context',!q.context);
  $('reading').textContent=flash?q.reading:'';setHidden('reading',!flash);
- const wholeArticle=flash&&q.chapter!=='Anexo I'&&articleTexts[q.article];
- setHidden('article-detail',!wholeArticle);$('article-detail').open=false;
- $('article-text').textContent=wholeArticle||'';
+ $('session').classList.toggle('reader-session',!!session.reader);
+ setHidden('reader-progress',!session.reader);
+ if(session.reader)renderChapterProgress(q.chapter);
  const pl=$('plate');pl.replaceChildren();
  if(q.plate){
   const codes=plateCodes(q).filter(c=>plateMap[c]);
@@ -271,7 +312,7 @@ function renderQuestion(focus=false){
   else if(!codes.length)pl.append(el('span','plate-code','Placa '+q.plate));
  }
  setHidden('plate',!q.plate);
- $('options').replaceChildren();setHidden('assessment',!flash||!!answer);setHidden('feedback',session.sim||!shown||flash);
+ $('options').replaceChildren();setHidden('assessment',!flash||!!answer||session.reader);setHidden('feedback',session.sim||!shown||flash);
  setHidden('reading-status',!flash||!answer);
  $('reading-status').textContent=flash&&answer?(answer.correct?'Cartão lido':'Marcado para revisar'):'';
  if(q.type==='match')renderMatching(q,answer);
@@ -292,7 +333,12 @@ function renderQuestion(focus=false){
    if(q.source==='lei'){const a=el('a','','Consultar CTB atualizado');a.href=URL_CTB;a.target='_blank';a.rel='noopener';box.append(a)}
  }
  $('prev').disabled=session.i===0;
- $('next').textContent=flash&&!answer?(session.i===session.qs.length-1?'Lido · Concluir':'Lido · Próximo'):(session.i===session.qs.length-1?'Concluir':'Próxima');
+ $('prev').textContent=session.reader?'‹':'Anterior';
+ $('next').textContent=session.reader?'›':flash&&!answer?(session.i===session.qs.length-1?'Lido · Concluir':'Lido · Próximo'):(session.i===session.qs.length-1?'Concluir':'Próxima');
+ $('prev').setAttribute('aria-label',session.reader?'Cartão anterior':'Anterior');
+ $('next').setAttribute('aria-label',session.reader?'Marcar como lido e avançar':$('next').textContent);
+ $('next').title=session.reader?'Marcar como lido e avançar':'';
+ if(session.reader){$('reading-status').hidden=true;}
  setHidden('clear',!session.sim);$('clear').disabled=!answer;
  const count=Object.keys(session.answers).length, measured=session.qs.filter(x=>x.type!=='flash'&&session.answers[x.id]), correct=measured.filter(x=>session.answers[x.id].correct).length;
  const read=session.qs.filter(x=>x.type==='flash'&&session.answers[x.id]?.correct).length;
@@ -300,7 +346,7 @@ function renderQuestion(focus=false){
  $('session-metrics').textContent=(session.qs.some(x=>x.type==='flash')?num(read)+' cartões lidos · ':'')+num(measured.length)+' questões respondidas'+(session.sim?'':' · '+num(correct)+' acertos');
  $('question-map').replaceChildren();
  setHidden('mastery-legend',session.sim||!session.qs.some(x=>x.type!=='flash'));
- session.qs.forEach((x,i)=>{
+ if(!session.reader)session.qs.forEach((x,i)=>{
    const a=session.answers[x.id],b=el('button',i===session.i?'current':'',String(i+1));
    let detail=a?', revisado':'';
    if(session.sim||x.type==='flash'){
@@ -316,6 +362,46 @@ function renderQuestion(focus=false){
    b.onclick=()=>go(i);$('question-map').append(b);
  });
  if(focus){$('stem').focus({preventScroll:true});$('session').scrollIntoView({block:'start',behavior:'instant'})}
+}
+function renderChapterProgress(chapter){
+ const {total,read}=chapterReading(chapter),percent=total?100*read/total:0;
+ $('chapter-name').textContent=chapterLabel(chapter);
+ $('chapter-count').textContent=num(read)+' / '+num(total)+' lidos · '+percent.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';
+ $('chapter-fill').style.width=percent+'%';
+ $('chapter-track').setAttribute('aria-valuenow',String(percent));
+ $('chapter-track').setAttribute('aria-valuetext',num(read)+' de '+num(total)+' cartões lidos');
+}
+let celebrationTimer=null;
+function clearCelebration(){clearTimeout(celebrationTimer);$('chapter-celebration').hidden=true;$('chapter-confetti').hidden=true;$('chapter-confetti').replaceChildren()}
+function celebrateChapter(chapter){
+ clearCelebration();$('chapter-celebration').textContent=chapterLabel(chapter)+' concluído!';$('chapter-celebration').hidden=false;
+ if(!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const confetti=$('chapter-confetti');confetti.hidden=false;
+   for(let i=0;i<32;i++){const piece=el('i','confetti-piece');piece.style.setProperty('--x',((i*47)%100)+'%');piece.style.setProperty('--delay',((i%8)*.06)+'s');piece.style.setProperty('--spin',((i%2?1:-1)*(180+i*13))+'deg');piece.style.setProperty('--confetti-color',['#e6bf78','#54c98b','#c6a7fa','#94b6ff','#f0ab87'][i%5]);confetti.append(piece)}
+ }
+ celebrationTimer=setTimeout(clearCelebration,4200);
+}
+function advance(){
+ if(!session||session.finished)return;
+ const q=session.qs[session.i];
+ let completed=false;
+ if(q.type==='flash'){
+   const before=chapterReading(q.chapter);
+   session.answers[q.id]={value:'Lido',correct:true};
+   if(!isRead(q))stat(q,true);
+   const after=chapterReading(q.chapter);completed=before.read<before.total&&after.total>0&&after.read===after.total;
+ }
+ if(session.i<session.qs.length-1){go(session.i+1);if(completed&&session.reader)celebrateChapter(q.chapter);return}
+ if(session.reader&&mode==='lei'&&!article.trim()){
+   const chapters=Object.keys(lawIndex.chapters),nextChapter=chapters.slice(chapters.indexOf(q.chapter)+1).find(k=>readingCards().some(x=>x.chapter===k));
+   if(nextChapter&&area!=='all'){
+     area=nextChapter;begin(readingCards().filter(x=>x.chapter===nextChapter),false);
+     if(completed)celebrateChapter(q.chapter);return;
+   }
+ }
+ if(session.reader)renderChapterProgress(q.chapter);
+ finish();
+ if(completed&&session.reader){const result=$('result');if(!result.hidden){const notice=el('p','chapter-result-notice',chapterLabel(q.chapter)+' concluído!');result.prepend(notice);celebrateChapter(q.chapter)}}
 }
 function go(i){if(!session||session.finished)return;if(i<0||i>=session.qs.length)return;session.i=i;renderQuestion(true)}
 function finish(timeout=false){
@@ -351,24 +437,26 @@ for(const level of DOMAIN_LEVELS){
  const item=el('li','domain-key');item.dataset.level=level.key;
  item.append(el('i','domain-dot'),el('span','',level.label),el('small','',level.range));$('domain-legend').append(item);
 }
+for(const b of $('law-paths').querySelectorAll('button'))b.onclick=()=>{kind=b.dataset.kind;area='all';article='';search='';amount='all';order='sequence';renderSetup()};
+$('resume-reading').onclick=()=>{switchMode('lei');kind='flash';renderSetup();begin(readingCards(),false)};
 $('start').onclick=()=>begin();$('open-errors').onclick=()=>switchMode('errors');
 for(const b of document.querySelectorAll('[data-resume]'))b.onclick=()=>resumeBank(b.dataset.resume);
 for(const b of document.querySelectorAll('[data-review]'))b.onclick=()=>resumeBank(b.dataset.review,true);
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>switchMode(b.dataset.mode);
-$('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=()=>{const q=session.qs[session.i];if(q.type==='flash'&&!session.answers[q.id])record(q,'Lido',true);if(session.i===session.qs.length-1)finish();else go(session.i+1)};$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
+$('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=advance;$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
 $('right').onclick=()=>{const q=session.qs[session.i];record(q,'Lido',true)};
 $('wrong').onclick=()=>{const q=session.qs[session.i];record(q,'Revisar depois',false)};
 document.addEventListener('keydown',e=>{
- if(!session||session.finished||e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;
+ if(!session||session.finished||e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||(!session.reader&&e.target.tagName==='BUTTON'))return;
  if(/^[1-4]$/.test(e.key)){const b=$('options').querySelector('[data-index="'+(Number(e.key)-1)+'"]');if(b&&!b.disabled){e.preventDefault();b.click()}}
- if(e.key==='ArrowRight'&&session.i+1<session.qs.length){e.preventDefault();go(session.i+1)}
+ if(e.key==='ArrowRight'&&(session.reader||session.i+1<session.qs.length)){e.preventDefault();if(session.reader)advance();else go(session.i+1)}
  if(e.key==='ArrowLeft'&&session.i>0){e.preventDefault();go(session.i-1)}
 });
 (async()=>{
  try{
   lawIndex=await load('lei-indice.json');try{plateMap=await load('placas-map.json')}catch{}const bnqJobs=Object.keys(MODULES).map(m=>load('bnq-'+m+'.json'));const legalJobs=Object.keys(lawIndex.chapters).map(c=>load('lei-'+c.replace(' ','-').toLowerCase()+'.json'));
   const [bnq,legal]=await Promise.all([Promise.all(bnqJobs),Promise.all(legalJobs)]);
-  const study=CTBStudy.build(legal);articleTexts=study.articles;
+  const study=CTBStudy.build(legal);
   questions=[...bnq.flat().map(q=>({...q,type:'mc',source:'bnq'})),...study.cards.map(q=>({...q,source:'lei'}))];byId=new Map(questions.map(q=>[q.id,q]));
   if(byId.size!==questions.length)throw Error('IDs duplicados no banco');
   $('bnq-count').textContent=num(bnq.flat().length);$('ctb-count').textContent=num(study.cards.filter(q=>q.type==='flash').length);$('article-count').textContent=num(lawIndex.articles.filter(a=>a.count).length);
