@@ -200,7 +200,10 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 
 /* Conquistas compactas no Banco Nacional. */
 .achievements{border-top:1px solid var(--border);padding-top:15px;margin-top:15px;min-width:0}
-.achievements h3{font-size:16px;margin:0 0 8px}
+.achievement-link{display:block;width:100%;padding:8px;border:1px solid transparent;border-radius:10px;background:transparent;color:var(--ink);text-align:left;transition:background .18s,border-color .18s}
+.achievement-link:hover,.achievement-link:focus-visible{border-color:var(--border);background:var(--glass)}
+.achievement-title{display:block;font:500 16px/1.25 "Playfair Display",Georgia,serif;letter-spacing:-.025em;margin:0 0 8px}
+.achievement-list{min-height:43px}
 .achievement-list{display:flex;flex-wrap:wrap;gap:5px 12px;align-items:center}
 .achievement-item{display:inline-flex;align-items:center;gap:3px}
 .achievement-item .medal-art{width:43px;aspect-ratio:1}

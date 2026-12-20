@@ -49,8 +49,8 @@ function renderAchievements(){
    const item=el('span','achievement-item');item.title=m.name+' · '+num(count)+'x';item.setAttribute('aria-label',m.name+', '+num(count)+' conquistas');
    item.append(medalArt(m,true),el('span','achievement-count',num(count)+'x'));list.append(item);
  }
- section.hidden=!list.childElementCount;
 }
+
 function renderMedalPanel(){
  const attempts=history.simAttempts;
  const best=attempts.reduce((top,a)=>!top||a.correct*top.total>top.correct*a.total?a:top,null);
@@ -553,6 +553,7 @@ $('start').onclick=()=>begin();$('open-errors').onclick=()=>switchMode('errors')
 for(const b of document.querySelectorAll('[data-resume]'))b.onclick=()=>resumeBank(b.dataset.resume);
 for(const b of document.querySelectorAll('[data-review]'))b.onclick=()=>resumeBank(b.dataset.review,true);
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>switchMode(b.dataset.mode);
+$('achievement-link').onclick=()=>switchMode('sim');
 $('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=advance;$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
 $('right').onclick=()=>{const q=session.qs[session.i];record(q,'Lido',true)};
 $('wrong').onclick=()=>{const q=session.qs[session.i];record(q,'Revisar depois',false)};
