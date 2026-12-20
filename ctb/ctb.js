@@ -11,12 +11,41 @@ const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const shuffled=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
 const load=async path=>{const r=await fetch(path);if(!r.ok)throw new Error(path+' (HTTP '+r.status+')');return r.json()};
 const setHidden=(id,v)=>$(id).hidden=v;
+const bankQuestions=source=>questions.filter(q=>q.source===source&&q.type!=='flash');
+function bankProgress(items, records){
+ const correct=items.filter(q=>records[q.id]?.last===true).length;
+ const errors=items.filter(q=>records[q.id]?.last===false).length;
+ return {total:items.length,correct,errors,unseen:items.length-correct-errors};
+}
+function pendingQuestions(source, review=false){
+ const items=bankQuestions(source).filter(q=>review?history.items[q.id]?.last===false:typeof history.items[q.id]?.last!=='boolean');
+ if(source==='lei'){
+   const positions=new Map(lawIndex.articles.map((a,i)=>[a.article,i]));
+   items.sort((a,b)=>(positions.get(a.article)??Infinity)-(positions.get(b.article)??Infinity));
+ }
+ return items;
+}
 const updateDashboard=()=>{
-  const all=Object.entries(history.items).filter(([id])=>byId.has(id));
-  const exercises=all.filter(([id])=>byId.get(id).type!=='flash');
-  $('read-count').textContent=num(all.filter(([id,x])=>byId.get(id).type==='flash'&&x.last===true).length);
-  $('answered').textContent=num(exercises.length);$('mastered').textContent=num(exercises.filter(([,x])=>x.last===true).length);$('error-count').textContent=num(all.filter(([,x])=>x.last===false).length);$('sim-count').textContent=num(history.sims);
-  $('progress-bar').style.width=(all.length/questions.length*100||0)+'%';
+ for(const card of document.querySelectorAll('.bank-progress')){
+   const source=card.dataset.bank;
+   const {total,correct,errors,unseen}=bankProgress(bankQuestions(source),history.items);
+   const percentage=n=>total?100*n/total:0;
+   const show=(key,value)=>{card.querySelector('[data-count="'+key+'"]').textContent=value};
+   show('total',num(total)+' questões');
+   show('correct',num(correct));show('errors',num(errors));show('unseen',num(unseen));
+   show('percent',percentage(correct).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%');
+   const ring=card.querySelector('.progress-ring');
+   ring.style.setProperty('--correct-end',percentage(correct)+'%');
+   ring.style.setProperty('--error-end',percentage(correct+errors)+'%');
+   const next=pendingQuestions(source)[0];
+   card.querySelector('[data-next]').textContent=next?'Próxima pendente: '+titleFor(next):'Todas as questões já foram respondidas.';
+   card.querySelector('[data-resume]').disabled=!unseen;
+   card.querySelector('[data-review]').disabled=!errors;
+ }
+ const readings=questions.filter(q=>q.type==='flash');
+ const read=readings.filter(q=>history.items[q.id]?.last===true).length;
+ $('read-count').textContent=num(read)+' / '+num(readings.length);
+ $('sim-count').textContent=num(history.sims);
 };
 const stat=(q,isCorrect)=>{const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(isCorrect),last:isCorrect};save();updateDashboard()};
 const plateCodes=q=>String(q.plate||'').toUpperCase().match(/[A-Z]{1,3}-\d+[A-Z]?/g)||[];
@@ -240,7 +269,7 @@ function finish(timeout=false){
  const n=session.qs.length,answered=Object.keys(session.answers).length;
  if(!timeout&&session.sim&&answered<n&&!confirm('Há '+(n-answered)+' questões sem resposta. Finalizar mesmo assim?'))return;
  if(!timeout&&!session.sim&&answered<n&&!confirm('Concluir a sessão com '+(n-answered)+' itens pendentes?'))return;
- session.finished=true;clearInterval(clock);if(session.sim){session.qs.forEach(q=>{const a=session.answers[q.id];stat(q,!!a?.correct)});history.sims++;save();updateDashboard()}
+ session.finished=true;clearInterval(clock);if(session.sim){session.qs.forEach(q=>{const a=session.answers[q.id];if(a)stat(q,a.correct)});history.sims++;save();updateDashboard()}
  const exercises=session.qs.filter(q=>q.type!=='flash'), marked=exercises.filter(q=>session.answers[q.id]), correct=marked.filter(q=>session.answers[q.id].correct).length;
  const flashes=session.qs.filter(q=>q.type==='flash'), read=flashes.filter(q=>session.answers[q.id]?.correct).length;
  const errors=session.qs.filter(q=>!session.answers[q.id]?.correct),denom=session.sim?n:marked.length;
@@ -255,7 +284,18 @@ function finish(timeout=false){
  if(errors.length){result.append(el('h3','','Revisão dos itens'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+(q.type==='flash'?'':' · '+q.question)),el('p','',q.type==='flash'?q.reading:'Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')));if(q.type!=='flash')d.append(el('p','','Gabarito/resposta: '+q.correct),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
  result.scrollIntoView({block:'start'});
 }
+function resumeBank(source, review=false){
+ const items=pendingQuestions(source,review);
+ if(!items.length)return;
+ const limit=amount==='all'?items.length:Number(amount);
+ switchMode(source==='bnq'?'bnq':'lei');
+ if(source==='lei')kind='practice';
+ order='sequence';renderSetup();
+ begin(items.slice(0,limit),false);
+}
 $('start').onclick=()=>begin();$('open-errors').onclick=()=>switchMode('errors');
+for(const b of document.querySelectorAll('[data-resume]'))b.onclick=()=>resumeBank(b.dataset.resume);
+for(const b of document.querySelectorAll('[data-review]'))b.onclick=()=>resumeBank(b.dataset.review,true);
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>switchMode(b.dataset.mode);
 $('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=()=>{const q=session.qs[session.i];if(q.type==='flash'&&!session.answers[q.id])record(q,'Lido',true);if(session.i===session.qs.length-1)finish();else go(session.i+1)};$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
 $('right').onclick=()=>{const q=session.qs[session.i];record(q,'Lido',true)};

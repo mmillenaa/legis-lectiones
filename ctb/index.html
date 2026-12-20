@@ -41,14 +41,46 @@
     <aside class="panel progress-card">
       <div class="eyebrow">Seu progresso</div>
       <h2>Revisão ativa</h2>
+      <div class="progress-charts">
+        <section class="bank-progress" data-bank="bnq" aria-labelledby="progress-bnq-title">
+          <h3 id="progress-bnq-title">Banco Nacional</h3>
+          <p class="bank-total muted" data-count="total">—</p>
+          <div class="progress-ring" aria-hidden="true">
+            <div class="ring-center"><strong data-count="percent">0%</strong><span>acertos</span></div>
+          </div>
+          <dl class="progress-legend">
+            <div><dt><span class="progress-dot green"></span>Acertos</dt><dd data-count="correct">0</dd></div>
+            <div><dt><span class="progress-dot red"></span>Erros pendentes</dt><dd data-count="errors">0</dd></div>
+            <div><dt><span class="progress-dot yellow"></span>Não respondidas</dt><dd data-count="unseen">0</dd></div>
+          </dl>
+          <p class="bank-next muted" data-next></p>
+          <div class="bank-actions">
+            <button type="button" class="secondary" data-resume="bnq">Retomar estudo</button>
+            <button type="button" class="secondary bank-error" data-review="bnq">Revisar erros</button>
+          </div>
+        </section>
+        <section class="bank-progress" data-bank="lei" aria-labelledby="progress-lei-title">
+          <h3 id="progress-lei-title">Lei seca · CTB</h3>
+          <p class="bank-total muted" data-count="total">—</p>
+          <div class="progress-ring" aria-hidden="true">
+            <div class="ring-center"><strong data-count="percent">0%</strong><span>acertos</span></div>
+          </div>
+          <dl class="progress-legend">
+            <div><dt><span class="progress-dot green"></span>Acertos</dt><dd data-count="correct">0</dd></div>
+            <div><dt><span class="progress-dot red"></span>Erros pendentes</dt><dd data-count="errors">0</dd></div>
+            <div><dt><span class="progress-dot yellow"></span>Não respondidas</dt><dd data-count="unseen">0</dd></div>
+          </dl>
+          <p class="bank-next muted" data-next></p>
+          <div class="bank-actions">
+            <button type="button" class="secondary" data-resume="lei">Retomar estudo</button>
+            <button type="button" class="secondary bank-error" data-review="lei">Revisar erros</button>
+          </div>
+        </section>
+      </div>
       <div class="metric"><span>Cartões lidos</span><strong id="read-count">0</strong></div>
-      <div class="metric"><span>Questões respondidas</span><strong id="answered">0</strong></div>
-      <div class="bar" aria-hidden="true"><div id="progress-bar"></div></div>
-      <div class="metric"><span>Questões acertadas</span><strong id="mastered">0</strong></div>
-      <div class="metric"><span>Erros pendentes</span><strong id="error-count">0</strong></div>
       <div class="metric"><span>Simulados concluídos</span><strong id="sim-count">0</strong></div>
-      <button id="open-errors" class="secondary full">Revisar erros</button>
-      <p class="small muted">Histórico armazenado apenas neste navegador, sem login.</p>
+      <button id="open-errors" class="secondary full">Revisar todos os erros</button>
+      <p class="small muted">Progresso salvo neste navegador. As cores refletem o resultado da última tentativa de cada questão.</p>
     </aside>
   </div>
   <details id="article-index" class="panel sources" hidden><summary>Índice de cobertura por artigo</summary><div id="article-table"></div></details>
