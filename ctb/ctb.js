@@ -173,7 +173,7 @@ function filter(id,label,options,value,change,placeholder=''){
  node.value=value;node.addEventListener(options?'change':'input',()=>{change(node.value);refreshCount()});wrap.append(node);$('filters').append(wrap);
 }
 function switchMode(next){
- if(session&&!session.finished&&!confirm('Sair da sessão atual? Respostas de treino já corrigidas foram guardadas; o simulado não finalizado será descartado.'))return;
+ if(session&&!session.finished&&!confirm(session.sim?'Sair do simulado atual? As respostas deste simulado não serão salvas, pois ele ainda não foi finalizado.':session.reader?'Sair da sessão atual? Os cartões já lidos ficam salvos. Você poderá continuar a leitura quando voltar.':'Sair da sessão atual? As respostas de treino já corrigidas ficam salvas. As questões não resolvidas ficam disponíveis para você continuar quando voltar.'))return;
  clearInterval(clock);clearCelebration();session=null;mode=next;area='all';difficulty='all';part='all';kind=next==='lei'?'practice':'all';article='';search='';amount='all';order='sequence';renderSetup();
 }
 function renderSetup(){
