@@ -36,8 +36,8 @@
       <h2 id="mode-title">Escolha o conteúdo</h2>
       <p id="mode-description" class="muted"></p>
       <div id="law-paths" class="law-paths" hidden aria-label="Caminhos de estudo">
-        <button type="button" class="area law-path" data-kind="practice" aria-pressed="true"><strong>Questões variadas</strong><small id="law-practice-total"></small></button>
-        <button type="button" class="area law-path" data-kind="flash" aria-pressed="false"><strong>Leitura da lei seca</strong><small id="law-reading-total"></small></button>
+        <button type="button" id="law-practice-card" class="area law-path" data-kind="practice" aria-pressed="true"><strong>Questões variadas</strong><small id="law-practice-total"></small></button>
+        <button type="button" id="law-reading-card" class="area law-path" data-kind="flash" aria-pressed="false"><strong>Leitura da lei seca</strong><small id="law-reading-total"></small></button>
       </div>
       <div id="filters" class="filters"></div>
       <div id="area-list" class="area-list"></div>
@@ -47,7 +47,7 @@
     </div>
     <aside class="panel progress-card">
       <div class="eyebrow">Seu progresso</div>
-      <h2>Revisão ativa</h2>
+      <h2>Progresso geral</h2>
       <div class="progress-charts">
         <section class="bank-progress" data-bank="bnq" aria-labelledby="progress-bnq-title">
           <h3 id="progress-bnq-title">Banco Nacional</h3>
@@ -83,21 +83,26 @@
             <button type="button" class="secondary bank-error" data-review="lei">Revisar erros</button>
           </div>
         </section>
-        <section class="bank-progress reading-progress" id="reading-progress" aria-labelledby="progress-reading-title" hidden>
-          <h3 id="progress-reading-title">Leitura da lei seca</h3>
-          <p class="bank-total muted" id="reading-total">—</p>
-          <div class="progress-ring" id="reading-ring" role="img" aria-label="Progresso da leitura">
-            <div class="ring-center"><strong id="reading-percent">0%</strong><span>lidos</span></div>
+        <section class="bank-progress" id="ctb-overall" aria-labelledby="ctb-overall-title" hidden>
+          <h3 id="ctb-overall-title">CTB · Progresso geral</h3>
+          <p class="bank-total muted" id="ctb-overall-total">—</p>
+          <div class="progress-ring" id="ctb-overall-ring" role="img" aria-label="Progresso geral do CTB">
+            <div class="ring-center"><strong id="ctb-overall-percent">0%</strong><span>concluídas</span></div>
           </div>
           <dl class="progress-legend">
-            <div><dt><span class="progress-dot green"></span>Cartões lidos</dt><dd id="reading-done">0</dd></div>
-            <div><dt><span class="progress-dot yellow"></span>Por ler</dt><dd id="reading-pending">0</dd></div>
+            <div><dt><span class="progress-dot green"></span>Concluídas</dt><dd id="ctb-overall-done">0</dd></div>
+            <div><dt><span class="progress-dot red"></span>Erros pendentes</dt><dd id="ctb-overall-errors">0</dd></div>
+            <div><dt><span class="progress-dot yellow"></span>Por fazer</dt><dd id="ctb-overall-pending">0</dd></div>
           </dl>
+          <p class="bank-next muted" id="ctb-overall-breakdown"></p>
+          <div class="bank-actions">
+            <button type="button" class="secondary" id="ctb-resume-practice" data-resume="lei">Retomar questões</button>
+            <button type="button" class="secondary bank-error" id="ctb-review-practice" data-review="lei">Revisar erros</button>
+          </div>
           <p class="bank-next muted" id="reading-next"></p>
           <div class="bank-actions"><button type="button" class="secondary" id="resume-reading">Retomar leitura</button></div>
         </section>
       </div>
-      <div class="metric" id="reading-metric" hidden><span>Cartões lidos</span><strong id="read-count">0</strong></div>
       <div class="metric"><span>Simulados concluídos</span><strong id="sim-count">0</strong></div>
       <button id="open-errors" class="secondary full">Revisar todos os erros</button>
       <p class="small muted">Progresso salvo neste navegador. Questões: última tentativa. Leitura: cartões marcados como lidos.</p>
