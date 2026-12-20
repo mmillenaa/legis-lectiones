@@ -261,10 +261,12 @@ function filter(id,label,options,value,change,placeholder=''){
  node.value=value;node.addEventListener(options?'change':'input',()=>{change(node.value);refreshCount()});wrap.append(node);$('filters').append(wrap);
 }
 function switchMode(next){
+ if(session?.reader&&!session.finished&&readerPlayback.playing)pauseReaderPlayback();
  if(session&&!session.finished&&!confirm(session.sim?'Sair do simulado atual? As respostas deste simulado não serão salvas, pois ele ainda não foi finalizado.':session.reader?'Sair da sessão atual? Os cartões já lidos ficam salvos. Você poderá continuar a leitura quando voltar.':'Sair da sessão atual? As respostas de treino já corrigidas ficam salvas. As questões não resolvidas ficam disponíveis para você continuar quando voltar.'))return;
  clearInterval(clock);clearCelebration();session=null;mode=next;area='all';difficulty='all';part='all';kind=next==='lei'?'practice':'all';article='';search='';amount='all';order='sequence';renderSetup();
 }
 function renderSetup(){
+ resetReaderPlayback();
  setHidden('session',true);setHidden('result',true);setHidden('setup',false);setHidden('loading',true);
  $('setup').classList.toggle('sim-setup',mode==='sim');setHidden('medal-panel',mode!=='sim');
  if(mode==='sim')renderMedalPanel();
@@ -320,7 +322,7 @@ function renderSetup(){
  $('start').textContent=mode==='sim'?'Iniciar simulado':mode==='lei'?(kind==='flash'?'Iniciar leitura':'Resolver questões'):'Iniciar estudo';
  refreshCount();updateDashboard();
 }
-function begin(list=null,sim=mode==='sim'){
+function begin(list=null,sim=mode==='sim',continueReading=false){
  let chosen=list||pool();if(!chosen.length)return;
  if(!list){
   if(sim){let result=[];const counts=[8,5,12,5];for(let m=1;m<=4;m++)result.push(...shuffled(chosen.filter(q=>q.module===m)).slice(0,counts[m-1]));if(result.length<30)result.push(...shuffled(chosen.filter(q=>!result.includes(q))).slice(0,30-result.length));chosen=shuffled(result).slice(0,30)}
@@ -335,6 +337,7 @@ function begin(list=null,sim=mode==='sim'){
    if(amount!=='all')chosen=chosen.slice(0,+amount);
   }
  }
+ resetReaderPlayback();readerPlayback.playing=continueReading;
  session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,startedAt:Date.now(),deadline:sim?Date.now()+3600*1000:null,finished:false};session.reader=!sim&&session.qs.every(q=>q.type==='flash');
  if(session.reader){
    for(const q of session.qs)if(isRead(q))session.answers[q.id]={value:'Lido',correct:true};
@@ -395,6 +398,52 @@ function renderMatching(q, answer) {
    check.onclick=()=>record(q,q.pairs.map((p,i)=>p.left+': '+state[i]).join('\n'),q.pairs.every((p,i)=>state[i]===p.right));
    controls.append(reset,check);box.append(controls);
  }
+}
+// Leitura automática: ritmo conservador de 13 caracteres por segundo, mais 2 s de acomodação.
+const readerPlayback={playing:false,timer:null,deadline:0,remaining:0,total:0,card:null};
+function readingDuration(q){
+ const text=[q.question,q.context,q.reading].filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+ return Math.max(5000,Math.ceil((2+Array.from(text).length/13)*1000));
+}
+function resetReaderPlayback(){
+ clearInterval(readerPlayback.timer);
+ Object.assign(readerPlayback,{playing:false,timer:null,deadline:0,remaining:0,total:0,card:null});
+}
+function updateReaderPlayback(){
+ const p=readerPlayback,button=$('reader-play');
+ button.setAttribute('aria-label',p.playing?'Pausar leitura automática':'Reproduzir leitura automática');
+ button.title=p.playing?'Pausar leitura automática':'Reproduzir leitura automática';
+ $('reader-play-icon').textContent=p.playing?'Ⅱ':'▶';
+ const seconds=Math.ceil(p.remaining/1000);
+ $('reader-time').textContent=seconds>=60?Math.floor(seconds/60)+'min '+String(seconds%60).padStart(2,'0')+'s':seconds+'s';
+ $('reader-time-fill').style.width=(p.total?100*(1-p.remaining/p.total):0)+'%';
+}
+function pauseReaderPlayback(){
+ const p=readerPlayback;
+ if(p.timer!==null){p.remaining=Math.max(0,p.deadline-performance.now());clearInterval(p.timer);p.timer=null}
+ p.playing=false;updateReaderPlayback();
+}
+function startReaderPlayback(){
+ const p=readerPlayback;
+ if(!session?.reader||session.finished||document.hidden||p.timer!==null)return;
+ if(p.remaining<=0)p.remaining=p.total;
+ p.playing=true;p.deadline=performance.now()+p.remaining;updateReaderPlayback();
+ const activeSession=session,card=p.card;
+ p.timer=setInterval(()=>{
+   if(session!==activeSession||session.finished||session.qs[session.i]!==card||document.hidden){pauseReaderPlayback();return}
+   p.remaining=Math.max(0,p.deadline-performance.now());updateReaderPlayback();
+   if(p.remaining===0){clearInterval(p.timer);p.timer=null;advance()}
+ },100);
+}
+function prepareReaderPlayback(q){
+ setHidden('reader-playback',!session.reader);
+ if(!session.reader){resetReaderPlayback();return}
+ const p=readerPlayback;
+ // Uma navegação manual ou automática inicia o tempo integral do novo cartão.
+ if(p.card!==q){
+   clearInterval(p.timer);p.timer=null;p.card=q;p.total=readingDuration(q);p.remaining=p.total;
+ }
+ updateReaderPlayback();if(p.playing)startReaderPlayback();
 }
 function renderQuestion(focus=false){
  if(!session||session.finished)return;
@@ -465,6 +514,7 @@ function renderQuestion(focus=false){
    b.onclick=()=>go(i);$('question-map').append(b);
  });
  if(focus){$('stem').focus({preventScroll:true});$('session').scrollIntoView({block:'start',behavior:'instant'})}
+ prepareReaderPlayback(q);
 }
 function renderChapterProgress(chapter){
  const {total,read}=chapterReading(chapter),percent=total?100*read/total:0;
@@ -498,7 +548,7 @@ function advance(){
  if(session.reader&&mode==='lei'&&!article.trim()){
    const chapters=Object.keys(lawIndex.chapters),nextChapter=chapters.slice(chapters.indexOf(q.chapter)+1).find(k=>readingCards().some(x=>x.chapter===k));
    if(nextChapter&&area!=='all'){
-     area=nextChapter;begin(readingCards().filter(x=>x.chapter===nextChapter),false);
+     area=nextChapter;begin(readingCards().filter(x=>x.chapter===nextChapter),false,readerPlayback.playing);
      if(completed)celebrateChapter(q.chapter);return;
    }
  }
@@ -509,11 +559,12 @@ function advance(){
 function go(i){if(!session||session.finished)return;if(i<0||i>=session.qs.length)return;session.i=i;renderQuestion(true)}
 function finish(timeout=false){
  if(!session||session.finished)return;
+ if(session.reader)pauseReaderPlayback();
  const n=session.qs.length,answered=Object.keys(session.answers).length;
  if(!timeout&&session.sim&&answered<n&&!confirm('Há '+(n-answered)+' questões sem resposta. Finalizar mesmo assim?'))return;
  if(!timeout&&!session.sim&&answered<n&&!confirm('Concluir a sessão com '+(n-answered)+' itens pendentes?'))return;
  const attempt=session.sim?makeAttempt(session,timeout):null;
- session.finished=true;clearInterval(clock);
+ session.finished=true;clearInterval(clock);resetReaderPlayback();
  if(session.sim){
    session.qs.forEach(q=>{const a=session.answers[q.id];if(a){const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(a.correct),last:a.correct}}});
    history.sims++;history.simAttempts.push(attempt);save();updateDashboard();renderMedalPanel();
@@ -554,6 +605,8 @@ for(const b of document.querySelectorAll('[data-resume]'))b.onclick=()=>resumeBa
 for(const b of document.querySelectorAll('[data-review]'))b.onclick=()=>resumeBank(b.dataset.review,true);
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>switchMode(b.dataset.mode);
 $('achievement-link').onclick=()=>switchMode('sim');
+$('reader-play').onclick=()=>readerPlayback.playing?pauseReaderPlayback():startReaderPlayback();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&readerPlayback.playing)pauseReaderPlayback()});
 $('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=advance;$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
 $('right').onclick=()=>{const q=session.qs[session.i];record(q,'Lido',true)};
 $('wrong').onclick=()=>{const q=session.qs[session.i];record(q,'Revisar depois',false)};

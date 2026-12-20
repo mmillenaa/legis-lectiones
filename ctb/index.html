@@ -152,7 +152,7 @@
       <p id="reading-status" class="muted" role="status" hidden></p>
       <div id="feedback" class="feedback" aria-live="polite" hidden></div>
       <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Revisar depois</button><button id="right" class="secondary success">Marcar como lido</button></div>
-      <div class="session-nav"><button id="prev" class="secondary" aria-label="Anterior">Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary" aria-label="Próxima">Próxima</button></div>
+      <div class="session-nav"><button id="prev" class="secondary" aria-label="Anterior">Anterior</button><div id="reader-playback" class="reader-playback" hidden><button id="reader-play" class="secondary" type="button" aria-label="Reproduzir leitura automática" title="Reproduzir leitura automática"><span id="reader-play-icon" aria-hidden="true">▶</span></button><div class="reader-time-wrap"><span id="reader-time" class="reader-time" aria-label="Tempo restante">0s</span><div class="reader-time-track" aria-hidden="true"><div id="reader-time-fill"></div></div></div></div><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary" aria-label="Próxima">Próxima</button></div>
     </article>
     <aside class="panel navigator"><h3>Nível de domínio das questões</h3><div id="mastery-legend" class="mastery-legend" aria-label="Histórico de acertos por questão" hidden>
   <span><i class="mastery-dot purple"></i>Resolvida (&gt;50%)</span>

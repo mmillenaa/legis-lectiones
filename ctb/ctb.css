@@ -210,3 +210,13 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 .achievement-item .medal-art::before,.achievement-item .medal-art::after{display:none}
 .achievement-item .medal-art img{filter:drop-shadow(0 2px 3px #0006)}
 .achievement-count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Controle de reprodução automática, centralizado entre as setas do leitor. */
+.reader-session .session-nav{align-items:center;flex-wrap:nowrap}
+.reader-playback{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;min-width:0;max-width:220px}
+.reader-playback #reader-play{flex:none;width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:16px;line-height:1;border-radius:10px;color:var(--accent)}
+.reader-time-wrap{flex:1;min-width:0;max-width:140px;display:flex;flex-direction:column;gap:4px}
+.reader-time{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center}
+.reader-time-track{height:3px;background:var(--border);border-radius:9px;overflow:hidden}
+#reader-time-fill{height:100%;width:0;background:var(--accent);border-radius:9px}
+@media(max-width:360px){.reader-session .session-nav{gap:5px}.reader-playback{gap:5px}.reader-session #prev,.reader-session #next{min-width:42px;padding:5px 10px}.reader-playback #reader-play{width:33px;height:38px}}
