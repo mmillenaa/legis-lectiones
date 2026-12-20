@@ -73,3 +73,31 @@ html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.55 "DM Sa
 .question-map .history-half{color:#ffdab1;background:#603c21;border-color:#e9a25f}
 .question-map .history-low{color:#ffd7da;background:#63303a;border-color:#ec6976}
 .question-map .history-unseen{color:var(--muted);background:#0b1727;border-color:var(--border)}
+
+/* Barras de domínio global e escala de oito níveis. */
+.dashboard-main{min-width:0;display:grid;gap:16px}
+.domain-panel h2{margin:0 0 6px}
+.domain-description{font-size:13px;margin:0 0 17px}
+.domain-banks{display:grid;gap:12px}
+.domain-bank{min-width:0;background:#0b1626;border:1px solid var(--border);border-radius:14px;padding:14px 16px}
+.domain-heading,.domain-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.domain-heading h3{font-size:18px;margin:0}
+.domain-heading strong{font-size:20px;font-variant-numeric:tabular-nums;color:var(--domain-color)}
+.domain-meter{height:11px;background:#ffffff12;border-radius:99px;overflow:hidden;margin:12px 0 9px}
+.domain-meter>div{height:100%;width:var(--domain-width,0%);background:var(--domain-color);border-radius:99px;transition:width .2s}
+.domain-meta strong{font-size:13px;color:var(--domain-color)}
+.domain-meta span{font-size:11px;color:var(--muted)}
+.domain-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;list-style:none;padding:14px 0 0;margin:16px 0 0;border-top:1px solid var(--border)}
+.domain-key{display:grid;grid-template-columns:9px minmax(0,1fr);gap:1px 7px;align-items:center;font-size:12px;color:var(--domain-color)}
+.domain-key small{grid-column:2;color:var(--muted);font-size:10px;line-height:1.35}
+.domain-dot{width:9px;height:9px;border-radius:50%;background:var(--domain-color)}
+[data-level="unknown"]{--domain-color:#a4afc0}
+[data-level="terrible"]{--domain-color:#ed7583}
+[data-level="poor"]{--domain-color:#f2a15e}
+[data-level="regular"]{--domain-color:#efcb66}
+[data-level="good"]{--domain-color:#68cf91}
+[data-level="great"]{--domain-color:#5ed1ce}
+[data-level="excellent"]{--domain-color:#94b6ff}
+[data-level="perfect"]{--domain-color:#c6a7fa}
+@media(max-width:550px){.domain-bank{padding:12px}.domain-heading h3{font-size:16px}.domain-heading strong{font-size:18px}.domain-meta{align-items:flex-start;flex-direction:column;gap:3px}.domain-legend{gap:9px}.domain-key{font-size:11px}}
+@media(max-width:320px){.domain-legend{grid-template-columns:1fr}}

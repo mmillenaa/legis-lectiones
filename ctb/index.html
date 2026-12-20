@@ -13,7 +13,7 @@
 <script src="ctb.js" defer></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="../"><span class="brand-mark" aria-hidden="true">§</span>Legis Lectiones</a><a href="../" class="return">← Página inicial</a></header>
+<header class="topbar"><a class="brand" href="../"><span class="brand-mark" aria-hidden="true">§</span>Legis Lectiones</a><a href="../" class="return">Página inicial</a></header>
 <main class="page">
 <section class="hero">
   <div class="eyebrow">Preparação para a primeira habilitação</div>
@@ -30,13 +30,32 @@
 <div id="loading" class="panel" role="status">Carregando banco de questões…</div>
 <section id="setup" hidden>
   <div class="dashboard">
+    <div class="dashboard-main">
     <div class="panel setup-card">
       <div class="eyebrow" id="mode-label">Banco nacional</div>
       <h2 id="mode-title">Escolha o conteúdo</h2>
       <p id="mode-description" class="muted"></p>
       <div id="filters" class="filters"></div>
       <div id="area-list" class="area-list"></div>
-      <div class="start-row"><span id="available" role="status" class="muted"></span><button id="start" type="button" class="primary">Iniciar estudo →</button></div>
+      <div class="start-row"><span id="available" role="status" class="muted"></span><button id="start" type="button" class="primary">Iniciar estudo</button></div>
+    </div>
+    <section class="panel domain-panel" aria-labelledby="domain-title">
+      <h2 id="domain-title">Nível de domínio por banco</h2>
+      <p class="muted domain-description">Questões acertadas na última tentativa em relação ao total do banco. As não respondidas ainda não contam como acertos.</p>
+      <div class="domain-banks">
+        <section class="domain-bank" data-domain-bank="bnq" data-level="unknown">
+          <div class="domain-heading"><h3 id="domain-bnq-title">Banco Nacional</h3><strong data-domain-percent>—</strong></div>
+          <div class="domain-meter" role="meter" aria-labelledby="domain-bnq-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+          <div class="domain-meta"><strong data-domain-status>Indeterminado</strong><span data-domain-count></span></div>
+        </section>
+        <section class="domain-bank" data-domain-bank="lei" data-level="unknown">
+          <div class="domain-heading"><h3 id="domain-lei-title">Lei seca · CTB</h3><strong data-domain-percent>—</strong></div>
+          <div class="domain-meter" role="meter" aria-labelledby="domain-lei-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
+          <div class="domain-meta"><strong data-domain-status>Indeterminado</strong><span data-domain-count></span></div>
+        </section>
+      </div>
+      <ul id="domain-legend" class="domain-legend" aria-label="Legenda de níveis de domínio"></ul>
+    </section>
     </div>
     <aside class="panel progress-card">
       <div class="eyebrow">Seu progresso</div>
@@ -86,7 +105,7 @@
   <details id="article-index" class="panel sources" hidden><summary>Índice de cobertura por artigo</summary><div id="article-table"></div></details>
 </section>
 <section id="session" hidden aria-label="Sessão de estudo">
-  <div class="session-top"><button id="quit" class="secondary">← Voltar</button><div id="session-info" class="muted"></div><strong id="timer" hidden role="timer"></strong></div>
+  <div class="session-top"><button id="quit" class="secondary">Voltar</button><div id="session-info" class="muted"></div><strong id="timer" hidden role="timer"></strong></div>
   <div class="bar session-bar" aria-hidden="true"><div id="session-bar"></div></div>
   <div class="session-layout">
     <article class="panel question-card" aria-labelledby="stem">
@@ -103,9 +122,9 @@
       <p id="reading-status" class="muted" role="status" hidden></p>
       <div id="feedback" class="feedback" aria-live="polite" hidden></div>
       <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Revisar depois</button><button id="right" class="secondary success">Marcar como lido</button></div>
-      <div class="session-nav"><button id="prev" class="secondary">← Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary">Próxima →</button></div>
+      <div class="session-nav"><button id="prev" class="secondary">Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary">Próxima</button></div>
     </article>
-    <aside class="panel navigator"><h3>Itens da sessão</h3><div id="mastery-legend" class="mastery-legend" aria-label="Histórico de acertos por questão" hidden>
+    <aside class="panel navigator"><h3>Nível de domínio das questões</h3><div id="mastery-legend" class="mastery-legend" aria-label="Histórico de acertos por questão" hidden>
   <span><i class="mastery-dot purple"></i>Acima de 50%</span>
   <span><i class="mastery-dot orange"></i>50%</span>
   <span><i class="mastery-dot red"></i>Abaixo de 50%</span>
