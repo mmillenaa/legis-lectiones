@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="ctb.css">
+<script src="lei-study.js" defer></script>
 <script src="ctb.js" defer></script>
 </head>
 <body>
@@ -18,7 +19,7 @@
   <div class="eyebrow">Preparação para a primeira habilitação</div>
   <h1>Código de Trânsito Brasileiro</h1>
   <p>Questões da Senatran, revisão da legislação e simulados para o exame teórico.</p>
-  <div class="hero-stats"><span><b id="bnq-count">—</b> BNQ</span><span><b id="ctb-count">—</b> exercícios CTB</span><span><b id="article-count">—</b> artigos com revisão</span></div>
+  <div class="hero-stats"><span><b id="bnq-count">—</b> BNQ</span><span><b id="ctb-count">—</b> cartões CTB</span><span><b id="article-count">—</b> artigos com revisão</span></div>
 </section>
 <nav class="tabs" aria-label="Modos de estudo">
   <button type="button" data-mode="bnq" aria-pressed="true">Banco nacional</button>
@@ -40,9 +41,10 @@
     <aside class="panel progress-card">
       <div class="eyebrow">Seu progresso</div>
       <h2>Revisão ativa</h2>
+      <div class="metric"><span>Cartões lidos</span><strong id="read-count">0</strong></div>
       <div class="metric"><span>Questões respondidas</span><strong id="answered">0</strong></div>
       <div class="bar" aria-hidden="true"><div id="progress-bar"></div></div>
-      <div class="metric"><span>Domínio atual</span><strong id="mastered">0</strong></div>
+      <div class="metric"><span>Questões acertadas</span><strong id="mastered">0</strong></div>
       <div class="metric"><span>Erros pendentes</span><strong id="error-count">0</strong></div>
       <div class="metric"><span>Simulados concluídos</span><strong id="sim-count">0</strong></div>
       <button id="open-errors" class="secondary full">Revisar erros</button>
@@ -60,17 +62,18 @@
       <h2 id="stem" tabindex="-1"></h2>
       <div id="context" class="context" hidden></div>
       <div id="plate" class="plate" hidden></div>
+      <div id="reading" class="reading" hidden></div>
+      <details id="article-detail" class="article-detail" hidden>
+        <summary>Ler o artigo completo</summary>
+        <div id="article-text"></div>
+      </details>
       <div id="options" class="options"></div>
-      <div id="recall" hidden>
-        <label for="recall-input">Tente completar de memória (opcional).</label>
-        <textarea id="recall-input" rows="2" placeholder="Sua resposta"></textarea>
-        <button id="reveal" class="primary">Revelar resposta</button>
-      </div>
+      <p id="reading-status" class="muted" role="status" hidden></p>
       <div id="feedback" class="feedback" aria-live="polite" hidden></div>
-      <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Preciso revisar</button><button id="right" class="secondary success">Acertei</button></div>
+      <div id="assessment" class="assessment" hidden><button id="wrong" class="secondary error">Revisar depois</button><button id="right" class="secondary success">Marcar como lido</button></div>
       <div class="session-nav"><button id="prev" class="secondary">← Anterior</button><button id="clear" class="secondary" hidden>Limpar resposta</button><button id="next" class="primary">Próxima →</button></div>
     </article>
-    <aside class="panel navigator"><h3>Questões da sessão</h3><div id="question-map" class="question-map"></div><div id="session-metrics" class="muted"></div><button id="finish" class="secondary full">Finalizar</button></aside>
+    <aside class="panel navigator"><h3>Itens da sessão</h3><div id="question-map" class="question-map"></div><div id="session-metrics" class="muted"></div><button id="finish" class="secondary full">Finalizar</button></aside>
   </div>
 </section>
 <section id="result" class="panel result" hidden></section>
@@ -78,7 +81,7 @@
   <summary>Fontes, critérios e limites</summary>
   <ul>
   <li><strong>BNQ:</strong> Banco Nacional de Questões v1.0, CNH do Brasil / Ministério dos Transportes / Senatran, dezembro de 2025. Transcrição do PDF fornecido, incluindo Parte 1 e exercícios da Parte 2. As alternativas são embaralhadas. Gabaritos e comentários de origem preservados, com notas separadas para inconsistências identificadas. Não houve auditoria jurídica individual de todas as 1.500 questões.</li>
-  <li><strong>CTB:</strong> <a href="https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html" target="_blank" rel="noopener">Lei 9.503/1997, texto atualizado da Câmara dos Deputados</a>, consultado em 19/12/2026. Revisão automatizada de trechos normativos, com lacunas de recuperação livre, questões de classificação e exercícios autorais. Consulte a redação integral e as normas complementares antes de aplicar a lei. Dispositivos vetados ou revogados constam do índice, mas não são avaliados como vigentes. A extração é automatizada, não constitui certificação de vigência de cada dispositivo (inclusive decisões judiciais ou regras transitórias).</li>
+  <li><strong>CTB:</strong> <a href="https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html" target="_blank" rel="noopener">Lei 9.503/1997, texto atualizado da Câmara dos Deputados</a>, consultado em 19/12/2026. Cartões de leitura dos dispositivos extraídos da redação compilada, acompanhados de questões de múltipla escolha, palavras-chave selecionadas, verdadeiro ou falso e associações. Consulte a redação integral e as normas complementares antes de aplicar a lei. Dispositivos vetados ou revogados constam do índice, mas não são avaliados como vigentes. A extração é automatizada, não constitui certificação de vigência de cada dispositivo (inclusive decisões judiciais ou regras transitórias).</li>
   <li><strong>Exame:</strong> <a href="https://anttlegis.antt.gov.br/action/ActionDatalegis.php?acao=abrirTextoAto&amp;cod_menu=7145&amp;cod_modulo=420&amp;numeroAto=00001020&amp;orgao=CONTRAN%2FMT&amp;seqAto=000&amp;tipo=RES&amp;valorAno=2025" target="_blank" rel="noopener">Resolução CONTRAN 1.020/2025, arts. 33–34</a>. 30 questões, mínimo de 20 acertos, duração mínima de uma hora. O simulado é independente e sua distribuição de assuntos não reproduz uma matriz oficial.</li>
   <li><strong>Placas:</strong> o PDF do BNQ fornece códigos, não imagens de placas. Essas questões estão em modo texto/código e ficam fora do simulado padrão. Consulte os volumes do <a href="https://www.gov.br/transportes/pt-br/assuntos/transito/senatran/manuais-brasileiros-de-sinalizacao-de-transito" target="_blank" rel="noopener">Manual Brasileiro de Sinalização de Trânsito</a> para revisão visual. O Anexo II não foi convertido em cartões por imagem.</li>
   </ul>

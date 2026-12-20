@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id), el=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
 const KEY='legis-lectiones:ctb:v1';const MODULES={1:'Placas, cores e caminhos',2:'Escolhas e consequências',3:'Na direção da segurança',4:'Cuidar, agir e preservar'};
 const URL_CTB='https://www2.camara.leg.br/legin/fed/lei/1997/lei-9503-23-setembro-1997-372348-normaatualizada-pl.html';
-let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='30',order='random',session=null,clock=null;
+let history={items:{},sims:0}, plateMap={}, questions=[], lawIndex={}, articleTexts={}, byId=new Map(), mode='bnq',area='all',difficulty='all',part='all',kind='all',article='',search='',amount='30',order='random',session=null,clock=null;
 try {const stored=JSON.parse(localStorage.getItem(KEY)||'null');if(stored&&stored.items&&typeof stored.items==='object')history={items:stored.items,sims:Number(stored.sims)||0};}catch{}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(history))}catch{}};
 const num=n=>n.toLocaleString('pt-BR');
@@ -13,7 +13,9 @@ const load=async path=>{const r=await fetch(path);if(!r.ok)throw new Error(path+
 const setHidden=(id,v)=>$(id).hidden=v;
 const updateDashboard=()=>{
   const all=Object.entries(history.items).filter(([id])=>byId.has(id));
-  $('answered').textContent=num(all.length);$('mastered').textContent=num(all.filter(([,x])=>x.last===true).length);$('error-count').textContent=num(all.filter(([,x])=>x.last===false).length);$('sim-count').textContent=num(history.sims);
+  const exercises=all.filter(([id])=>byId.get(id).type!=='flash');
+  $('read-count').textContent=num(all.filter(([id,x])=>byId.get(id).type==='flash'&&x.last===true).length);
+  $('answered').textContent=num(exercises.length);$('mastered').textContent=num(exercises.filter(([,x])=>x.last===true).length);$('error-count').textContent=num(all.filter(([,x])=>x.last===false).length);$('sim-count').textContent=num(history.sims);
   $('progress-bar').style.width=(all.length/questions.length*100||0)+'%';
 };
 const stat=(q,isCorrect)=>{const old=history.items[q.id]||{attempts:0,correct:0};history.items[q.id]={attempts:old.attempts+1,correct:old.correct+Number(isCorrect),last:isCorrect};save();updateDashboard()};
@@ -30,17 +32,25 @@ function pool(){
   if(mode==='lei'&&area!=='all'&&q.chapter!==area)return false;
   if(mode==='bnq'&&difficulty!=='all'&&q.level!==difficulty)return false;
   if(mode==='bnq'&&part!=='all'&&String(q.part)!==part)return false;
-  if(mode==='lei'&&kind!=='all'&&q.type!==kind)return false;
+  if(mode==='lei'&&kind==='practice'&&q.type==='flash')return false;
+  if(mode==='lei'&&!['all','practice'].includes(kind)&&q.type!==kind)return false;
   if(mode==='lei'&&article.trim()){
     const a=normalize(article.trim().replace(/^art\.?\s*/i,'')).replace(/º/g,'');
-    if(normalize(q.article)!==a)return false;
+    if(![q.article,...(q.articleRefs||[])].some(ref=>normalize(ref)===a))return false;
   }
-  if(search.trim()&&!normalize([q.question,q.context,q.ref,q.plate,q.comment].join(' ')).includes(normalize(search.trim())))return false;
+  if(search.trim()&&!normalize([q.question,q.context,q.ref,q.plate,q.comment,q.reading].join(' ')).includes(normalize(search.trim())))return false;
   return true;
  });
 }
 function refreshCount(){
- const n=pool().length;$('available').textContent=num(n)+' '+(n===1?'questão disponível':'questões disponíveis');
+ if(mode==='lei'){
+   const legal=questions.filter(q=>q.source==='lei'&&(kind==='all'||(kind==='practice'?q.type!=='flash':q.type===kind)));
+   for(const b of $('area-list').querySelectorAll('button')){
+     const n=b.dataset.area==='all'?legal.length:legal.filter(q=>q.chapter===b.dataset.area).length;
+     b.querySelector('small').textContent=num(n)+(kind==='flash'?' cartões':' itens');
+   }
+ }
+ const n=pool().length;const item=mode==='lei'&&kind==='flash'?'cartão':mode==='lei'&&kind==='all'?'item':'questão';$('available').textContent=num(n)+' '+(n===1?item+' disponível':(item==='cartão'?'cartões':item==='questão'?'questões':'itens')+' disponíveis');
  $('start').disabled=n===0;
 }
 function filter(id,label,options,value,change,placeholder=''){
@@ -52,16 +62,16 @@ function filter(id,label,options,value,change,placeholder=''){
 }
 function switchMode(next){
  if(session&&!session.finished&&!confirm('Sair da sessão atual? Respostas de treino já corrigidas foram guardadas; o simulado não finalizado será descartado.'))return;
- clearInterval(clock);session=null;mode=next;area='all';difficulty='all';part='all';kind='all';article='';search='';amount='30';order=next==='lei'?'sequence':'random';renderSetup();
+ clearInterval(clock);session=null;mode=next;area='all';difficulty='all';part='all';kind=next==='lei'?'flash':'all';article='';search='';amount='30';order=next==='lei'?'sequence':'random';renderSetup();
 }
 function renderSetup(){
  setHidden('session',true);setHidden('result',true);setHidden('setup',false);setHidden('loading',true);
  for(const b of document.querySelectorAll('.tabs button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
  const modes={
  bnq:['Banco Nacional de Questões','Questões por módulo','Versão 1.0 · Parte 1 (banco) e Parte 2 (teste seus conhecimentos). Feedback imediato por questão.'],
- lei:['Legislação vigente','Revisão por área do CTB','Questões de múltipla escolha e recuperação livre geradas a partir da redação compilada. Escolha um capítulo ou artigo.'],
+ lei:['Legislação vigente','Revisão por área do CTB','Leia cada dispositivo integralmente em cartões. Escolha um capítulo ou artigo e, quando quiser praticar, selecione palavras-chave, verdadeiro ou falso, associações ou múltipla escolha.'],
  sim:['Modelo do exame teórico','Simulado de 30 questões','60 minutos, quatro alternativas e correção ao finalizar. Aproveitamento mínimo de 20 acertos. Sorteio da Parte 1, sem itens de placas que dependem de código. A distribuição de temas é aproximada, não oficial.'],
- errors:['Revisão de erros','Refaça o que errou','Itens que você errou na tentativa mais recente, incluindo as lacunas de lei seca que você marcou para revisar.']
+ errors:['Revisão de erros','Refaça o que errou','Itens que você errou na tentativa mais recente, incluindo os cartões que você marcou para revisar.']
  };
  const [label,heading,description]=modes[mode];$('mode-label').textContent=label;$('mode-title').textContent=heading;$('mode-description').textContent=description;
  $('filters').replaceChildren();$('area-list').replaceChildren();
@@ -71,28 +81,28 @@ function renderSetup(){
    filter('part','Origem',[['all','Banco + exercícios'],['1','Parte 1 · Banco'],['2','Parte 2 · Treino']],part,v=>part=v);
  }
  if(mode==='lei'){
-   filter('kind','Formato',[['all','Todos'],['mc','Múltipla escolha'],['recall','Recuperação livre']],kind,v=>kind=v);
+   filter('kind','Formato',[['flash','Cartões de leitura'],['practice','Treino variado'],['keyword','Palavras-chave'],['tf','Verdadeiro ou falso'],['match','Arrastar e associar'],['mc','Múltipla escolha'],['all','Leitura e treino']],kind,v=>kind=v);
    filter('article','Artigo',null,article,v=>article=v,'Ex.: 261, 148-A');
  }
  if(mode!=='sim'){
    filter('search','Buscar assunto',null,search,v=>search=v,'Ex.: multa, rotatória');
-   filter('amount','Tamanho da sessão',[['10','10 questões'],['20','20 questões'],['30','30 questões'],['50','50 questões'],['100','100 questões'],['all','Todas disponíveis']],amount,v=>amount=v);
+   filter('amount','Tamanho da sessão',[['10','10 itens'],['20','20 itens'],['30','30 itens'],['50','50 itens'],['100','100 itens'],['all','Todos disponíveis']],amount,v=>amount=v);
    filter('order','Ordem',[['random','Aleatória'],['sequence','Sequencial']],order,v=>order=v);
  }
  const addArea=(id,label,n)=>{
-   const b=el('button','area');b.type='button';b.dataset.area=id;b.setAttribute('aria-pressed',String(area===id));b.append(el('strong','',label),el('small','',num(n)+' exercícios'));
+   const b=el('button','area');b.type='button';b.dataset.area=id;b.setAttribute('aria-pressed',String(area===id));b.append(el('strong','',label),el('small','',num(n)+(mode==='lei'?' itens':' exercícios')));
    b.addEventListener('click',()=>{area=id;for(const e of $('area-list').querySelectorAll('button'))e.setAttribute('aria-pressed',String(e.dataset.area===area));refreshCount()});$('area-list').append(b)
  };
  if(mode==='bnq'){
    const b=questions.filter(q=>q.source==='bnq');addArea('all','Todos os módulos',b.length);for(const [i,t] of Object.entries(MODULES))addArea(i,t,b.filter(q=>q.module===+i).length);
  }
  if(mode==='lei'){
-   const l=questions.filter(q=>q.source==='lei');addArea('all','Todos os capítulos',l.length);
+   const l=questions.filter(q=>q.source==='lei'&&q.type==='flash');addArea('all','Todos os capítulos',l.length);
    for(const [k,t] of Object.entries(lawIndex.chapters))addArea(k,k==='Anexo I'?'Anexo I · Conceitos e definições':k+' · '+t.toLocaleLowerCase('pt-BR').replace(/^./,s=>s.toUpperCase()),l.filter(q=>q.chapter===k).length);
    const index=el('div','coverage');
    for(const a of lawIndex.articles){
-      const b=el(a.count?'button':'div','coverage-item');b.append(el('strong','','Art. '+a.article),el('span','',a.count?num(a.count)+' trechos':a.status));
-      if(a.count)b.addEventListener('click',()=>{area=a.chapter;article=a.article;renderSetup();$('start').scrollIntoView({block:'center'})});
+      const b=el(a.count?'button':'div','coverage-item');b.append(el('strong','','Art. '+a.article),el('span','',a.count?num(a.count)+' cartões':a.status));
+      if(a.count)b.addEventListener('click',()=>{area=a.chapter;article=a.article;kind='flash';renderSetup();$('start').scrollIntoView({block:'center'})});
       index.append(b);
    }
    $('article-table').replaceChildren(index);
@@ -104,9 +114,21 @@ function begin(list=null,sim=mode==='sim'){
  let chosen=list||pool();if(!chosen.length)return;
  if(!list){
   if(sim){let result=[];const counts=[8,5,12,5];for(let m=1;m<=4;m++)result.push(...shuffled(chosen.filter(q=>q.module===m)).slice(0,counts[m-1]));if(result.length<30)result.push(...shuffled(chosen.filter(q=>!result.includes(q))).slice(0,30-result.length));chosen=shuffled(result).slice(0,30)}
-  else {chosen=order==='random'?shuffled(chosen):chosen.slice();if(amount!=='all')chosen=chosen.slice(0,+amount)}
+  else {
+   chosen=order==='random'?shuffled(chosen):chosen.slice();
+   if(mode==='lei'&&kind==='practice'){
+     const groups=['keyword','tf','match','mc'].map(t=>chosen.filter(q=>q.type===t));
+     chosen=[];let i=0;
+     while(groups.some(g=>i<g.length)){for(const g of groups)if(i<g.length)chosen.push(g[i]);i++}
+   }
+   if(mode==='lei'&&kind==='all'&&order==='sequence'){
+     const positions=new Map(lawIndex.articles.map((a,i)=>[a.article,i]));
+     chosen.sort((a,b)=>(positions.get(a.article)??Infinity)-(positions.get(b.article)??Infinity));
+   }
+   if(amount!=='all')chosen=chosen.slice(0,+amount);
+  }
  }
- session={qs:chosen.map(q=>({...q,opts:q.type==='mc'?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},revealed:{},typed:{},sim,deadline:sim?Date.now()+3600*1000:null,finished:false};setHidden('setup',true);setHidden('result',true);setHidden('session',false);setHidden('timer',!sim);
+ session={qs:chosen.map(q=>({...q,opts:q.type==='tf'?['Verdadeiro','Falso']:q.type==='match'?shuffled(q.pairs.map(p=>p.right)):['mc','keyword'].includes(q.type)?shuffled([q.correct,...q.wrong]):[]})),i:0,answers:{},matches:{},selected:{},sim,deadline:sim?Date.now()+3600*1000:null,finished:false};setHidden('setup',true);setHidden('result',true);setHidden('session',false);setHidden('timer',!sim);
  if(sim){tick();clearInterval(clock);clock=setInterval(tick,1000)}renderQuestion(true);
 }
 function tick(){
@@ -120,13 +142,59 @@ function record(q,value,correct){
  if(!session.sim)stat(q,correct);
  renderQuestion();
 }
+function renderMatching(q, answer) {
+ const box=$('options'), state=session.matches[q.id]||(session.matches[q.id]={});
+ const selected=session.selected[q.id];
+ box.replaceChildren();
+ box.append(el('p','match-instructions muted','Arraste uma opção para seu destino ou toque na opção e depois no destino.'));
+ const bank=el('div','match-bank');
+ q.opts.forEach(value=>{
+   const used=Object.values(state).includes(value);
+   const b=el('button','match-chip',value);b.type='button';
+   b.disabled=!!answer||used;b.draggable=!answer&&!used;
+   b.setAttribute('aria-pressed',String(selected===value));
+   b.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',value);e.dataTransfer.effectAllowed='move'});
+   b.onclick=()=>{session.selected[q.id]=value;renderMatching(q);box.querySelector('.match-target:not(:disabled)')?.focus()};
+   bank.append(b);
+ });
+ box.append(bank);
+ const rows=el('div','match-rows');
+ function assign(index,value){
+   if(answer||!q.opts.includes(value))return;
+   for(const key of Object.keys(state))if(state[key]===value)delete state[key];
+   state[index]=value;delete session.selected[q.id];renderMatching(q);
+   (box.querySelector('.match-chip:not(:disabled)')||box.querySelector('.match-submit'))?.focus();
+ }
+ q.pairs.forEach((pair,i)=>{
+   const row=el('div','match-row');row.append(el('div','match-prompt',pair.left));
+   const target=el('button','match-target',state[i]||'Associe aqui');target.type='button';target.disabled=!!answer;
+   target.setAttribute('aria-label',pair.left+'. '+(state[i]||'Escolher resposta'));
+   if(answer)target.classList.add(state[i]===pair.right?'correct':'incorrect');
+   target.onclick=()=>{if(session.selected[q.id])assign(i,session.selected[q.id]);else if(state[i]){delete state[i];renderMatching(q);box.querySelector('.match-chip:not(:disabled)')?.focus()}};
+   target.ondragover=e=>{if(!answer)e.preventDefault()};
+   target.ondrop=e=>{e.preventDefault();assign(i,e.dataTransfer.getData('text/plain'))};
+   row.append(target);rows.append(row);
+ });
+ box.append(rows);
+ if(!answer){
+   const controls=el('div','match-controls');
+   const reset=el('button','secondary','Limpar associações');reset.type='button';reset.onclick=()=>{session.matches[q.id]={};delete session.selected[q.id];renderMatching(q)};
+   const check=el('button','primary match-submit','Conferir associações');check.type='button';check.disabled=q.pairs.some((_,i)=>!state[i]);
+   check.onclick=()=>record(q,q.pairs.map((p,i)=>p.left+' → '+state[i]).join('\n'),q.pairs.every((p,i)=>state[i]===p.right));
+   controls.append(reset,check);box.append(controls);
+ }
+}
 function renderQuestion(focus=false){
  if(!session||session.finished)return;
- const q=session.qs[session.i],answer=session.answers[q.id],shown=session.revealed[q.id]||!!answer;
- $('session-info').textContent='Questão '+(session.i+1)+' / '+num(session.qs.length)+(session.sim?' · Simulado':' · Estudo');
- $('question-source').textContent=titleFor(q);$('question-level').textContent=q.source==='bnq'?q.level:q.type==='recall'?'Recuperação livre':'Múltipla escolha';
+ const q=session.qs[session.i],answer=session.answers[q.id],flash=q.type==='flash',shown=!!answer;
+ $('session-info').textContent=(flash?'Cartão ':'Questão ')+(session.i+1)+' / '+num(session.qs.length)+(session.sim?' · Simulado':' · Estudo');
+ $('question-source').textContent=flash?(q.chapter==='Anexo I'?'Anexo I':'Capítulo '+q.chapter):titleFor(q);$('question-level').textContent=q.source==='bnq'?q.level:CTBStudy.formats[q.type];
  $('stem').textContent=q.question;
  $('context').textContent=q.context||'';setHidden('context',!q.context);
+ $('reading').textContent=flash?q.reading:'';setHidden('reading',!flash);
+ const wholeArticle=flash&&q.chapter!=='Anexo I'&&articleTexts[q.article];
+ setHidden('article-detail',!wholeArticle);$('article-detail').open=false;
+ $('article-text').textContent=wholeArticle||'';
  const pl=$('plate');pl.replaceChildren();
  if(q.plate){
   const codes=plateCodes(q).filter(c=>plateMap[c]);
@@ -135,32 +203,35 @@ function renderQuestion(focus=false){
   else if(!codes.length)pl.append(el('span','plate-code','Placa '+q.plate));
  }
  setHidden('plate',!q.plate);
- $('options').replaceChildren();setHidden('recall',q.type!=='recall');setHidden('assessment',q.type!=='recall'||!shown||!!answer);setHidden('feedback',session.sim||!shown);
- if(q.type==='mc'){
+ $('options').replaceChildren();setHidden('assessment',!flash||!!answer);setHidden('feedback',session.sim||!shown||flash);
+ setHidden('reading-status',!flash||!answer);
+ $('reading-status').textContent=flash&&answer?(answer.correct?'Cartão lido':'Marcado para revisar'):'';
+ if(q.type==='match')renderMatching(q,answer);
+ else if(!flash){
    q.opts.forEach((opt,i)=>{
      const b=el('button','option');b.type='button';b.append(el('span','letter','ABCD'[i]),el('span','',opt));b.setAttribute('aria-pressed',String(answer?.value===opt));b.dataset.index=String(i);
      if(answer?.value===opt)b.classList.add('selected');
      if(answer&&!session.sim){if(opt===q.correct)b.classList.add('correct');if(opt===answer.value&&!answer.correct)b.classList.add('incorrect');b.disabled=true}
      b.onclick=()=>record(q,opt,opt===q.correct);$('options').append(b)
    });
- }else{
-   $('recall-input').value=session.typed[q.id]||'';$('recall-input').disabled=shown;$('reveal').disabled=shown;
  }
- if(!session.sim&&shown){
+ if(!session.sim&&shown&&!flash){
    const box=$('feedback');box.replaceChildren();box.className='feedback '+(answer?(answer.correct?'good':'bad'):'');
    box.append(el('h3','',answer?(answer.correct?'Resposta correta':'Vamos revisar'):'Resposta esperada'));
-   if(q.type==='recall'||!answer?.correct)box.append(el('p','',q.correct));
+   if(!answer?.correct)box.append(el('p','',q.correct));
    box.append(el('p','',q.source==='bnq'?'Comentário do BNQ: '+q.comment:'Fundamento: '+q.comment));
    if(q.note)box.append(el('p','legal-note',q.note));
    if(q.source==='lei'){const a=el('a','','Consultar CTB atualizado');a.href=URL_CTB;a.target='_blank';a.rel='noopener';box.append(a)}
  }
  $('prev').disabled=session.i===0;
- $('next').textContent=session.i===session.qs.length-1?'Concluir →':'Próxima →';
+ $('next').textContent=flash&&!answer?(session.i===session.qs.length-1?'Lido · Concluir →':'Lido · Próximo →'):(session.i===session.qs.length-1?'Concluir →':'Próxima →');
  setHidden('clear',!session.sim);$('clear').disabled=!answer;
- const count=Object.keys(session.answers).length,correct=Object.values(session.answers).filter(a=>a.correct).length;
- $('session-bar').style.width=(count/session.qs.length*100)+'%';$('session-metrics').textContent=num(count)+' respondidas'+(session.sim?'':' · '+num(correct)+' acertos');
+ const count=Object.keys(session.answers).length, measured=session.qs.filter(x=>x.type!=='flash'&&session.answers[x.id]), correct=measured.filter(x=>session.answers[x.id].correct).length;
+ const read=session.qs.filter(x=>x.type==='flash'&&session.answers[x.id]?.correct).length;
+ $('session-bar').style.width=(count/session.qs.length*100)+'%';
+ $('session-metrics').textContent=(session.qs.some(x=>x.type==='flash')?num(read)+' cartões lidos · ':'')+num(measured.length)+' questões respondidas'+(session.sim?'':' · '+num(correct)+' acertos');
  $('question-map').replaceChildren();
- session.qs.forEach((x,i)=>{const a=session.answers[x.id];const b=el('button',i===session.i?'current':'',String(i+1));if(a)b.classList.add(session.sim?'answered':a.correct?'good':'bad');b.setAttribute('aria-label','Questão '+(i+1)+(a?', respondida':''));if(i===session.i)b.setAttribute('aria-current','step');b.onclick=()=>go(i);$('question-map').append(b)});
+ session.qs.forEach((x,i)=>{const a=session.answers[x.id];const b=el('button',i===session.i?'current':'',String(i+1));if(a)b.classList.add(session.sim?'answered':a.correct?'good':'bad');b.setAttribute('aria-label',(x.type==='flash'?'Cartão ':'Questão ')+(i+1)+(a?', revisado':''));if(i===session.i)b.setAttribute('aria-current','step');b.onclick=()=>go(i);$('question-map').append(b)});
  if(focus){$('stem').focus({preventScroll:true});$('session').scrollIntoView({block:'start',behavior:'instant'})}
 }
 function go(i){if(!session||session.finished)return;if(i<0||i>=session.qs.length)return;session.i=i;renderQuestion(true)}
@@ -168,24 +239,27 @@ function finish(timeout=false){
  if(!session||session.finished)return;
  const n=session.qs.length,answered=Object.keys(session.answers).length;
  if(!timeout&&session.sim&&answered<n&&!confirm('Há '+(n-answered)+' questões sem resposta. Finalizar mesmo assim?'))return;
- if(!timeout&&!session.sim&&answered<n&&!confirm('Concluir a sessão com '+(n-answered)+' questões não avaliadas?'))return;
+ if(!timeout&&!session.sim&&answered<n&&!confirm('Concluir a sessão com '+(n-answered)+' itens pendentes?'))return;
  session.finished=true;clearInterval(clock);if(session.sim){session.qs.forEach(q=>{const a=session.answers[q.id];stat(q,!!a?.correct)});history.sims++;save();updateDashboard()}
- const correct=Object.values(session.answers).filter(a=>a.correct).length,errors=session.qs.filter(q=>!session.answers[q.id]?.correct),denom=session.sim?n:answered;
+ const exercises=session.qs.filter(q=>q.type!=='flash'), marked=exercises.filter(q=>session.answers[q.id]), correct=marked.filter(q=>session.answers[q.id].correct).length;
+ const flashes=session.qs.filter(q=>q.type==='flash'), read=flashes.filter(q=>session.answers[q.id]?.correct).length;
+ const errors=session.qs.filter(q=>!session.answers[q.id]?.correct),denom=session.sim?n:marked.length;
  setHidden('session',true);setHidden('result',false);
- const result=$('result');result.replaceChildren(el('div','eyebrow',session.sim?'Resultado do simulado':'Sessão concluída'),el('h2','','Seu desempenho'),el('div','result-score',correct+' / '+denom));
- const status=el('p','result-status '+(session.sim?(correct>=20?'success':'error'):''),session.sim?(correct>=20?'Aprovada no simulado':'Abaixo do mínimo de 20 acertos'):(denom?Math.round(correct/denom*100)+'% de aproveitamento':'Nenhuma resposta avaliada'));result.append(status,el('p','muted',answered+' respondidas · '+(answered-correct)+' erros · '+(n-answered)+' em branco'+(timeout?' · Tempo esgotado':'')));
+ const result=$('result');result.replaceChildren(el('div','eyebrow',session.sim?'Resultado do simulado':'Sessão concluída'),el('h2','',exercises.length?'Seu desempenho':'Leitura concluída'),el('div','result-score',exercises.length?correct+' / '+denom:read+' / '+flashes.length));
+ const status=el('p','result-status '+(session.sim?(correct>=20?'success':'error'):''),session.sim?(correct>=20?'Aprovada no simulado':'Abaixo do mínimo de 20 acertos'):(exercises.length?(denom?Math.round(correct/denom*100)+'% de aproveitamento':'Nenhuma questão respondida'):'Cartões lidos'));
+ result.append(status);
+ if(flashes.length)result.append(el('p','muted',read+' de '+flashes.length+' cartões lidos · '+(flashes.length-read)+' para revisar'));
+ if(exercises.length)result.append(el('p','muted',marked.length+' respondidas · '+(marked.length-correct)+' erros · '+(exercises.length-marked.length)+' em branco'+(timeout?' · Tempo esgotado':'')));
  const actions=el('div','result-actions');let b=el('button','primary','Voltar aos estudos');b.onclick=()=>{session=null;renderSetup()};actions.append(b);
- b=el('button','secondary','Revisar erros e questões em branco');b.disabled=!errors.length;b.onclick=()=>begin(errors.map(q=>byId.get(q.id)),false);actions.append(b);result.append(actions);
- if(errors.length){result.append(el('h3','','Revisão das questões'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+' · '+q.question),el('p','','Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')),el('p','','Gabarito/resposta: '+q.correct),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
+ b=el('button','secondary','Revisar itens pendentes');b.disabled=!errors.length;b.onclick=()=>begin(errors.map(q=>byId.get(q.id)),false);actions.append(b);result.append(actions);
+ if(errors.length){result.append(el('h3','','Revisão dos itens'));for(const q of errors){const d=el('details','review-row');d.append(el('summary','',titleFor(q)+(q.type==='flash'?'':' · '+q.question)),el('p','',q.type==='flash'?q.reading:'Sua resposta: '+(session.answers[q.id]?.value||'Não respondida')));if(q.type!=='flash')d.append(el('p','','Gabarito/resposta: '+q.correct),el('p','',q.comment));if(q.note)d.append(el('p','',q.note));result.append(d)}}
  result.scrollIntoView({block:'start'});
 }
 $('start').onclick=()=>begin();$('open-errors').onclick=()=>switchMode('errors');
 for(const b of document.querySelectorAll('.tabs button'))b.onclick=()=>switchMode(b.dataset.mode);
-$('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=()=>session.i===session.qs.length-1?finish():go(session.i+1);$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
-$('recall-input').oninput=e=>{if(session)session.typed[session.qs[session.i].id]=e.target.value};
-$('reveal').onclick=()=>{const q=session.qs[session.i];session.revealed[q.id]=true;renderQuestion()};
-$('right').onclick=()=>{const q=session.qs[session.i];record(q,session.typed[q.id]||'Autoavaliação',true)};
-$('wrong').onclick=()=>{const q=session.qs[session.i];record(q,session.typed[q.id]||'Autoavaliação',false)};
+$('quit').onclick=()=>switchMode(mode);$('prev').onclick=()=>go(session.i-1);$('next').onclick=()=>{const q=session.qs[session.i];if(q.type==='flash'&&!session.answers[q.id])record(q,'Lido',true);if(session.i===session.qs.length-1)finish();else go(session.i+1)};$('finish').onclick=()=>finish();$('clear').onclick=()=>{if(session?.sim){delete session.answers[session.qs[session.i].id];renderQuestion()}};
+$('right').onclick=()=>{const q=session.qs[session.i];record(q,'Lido',true)};
+$('wrong').onclick=()=>{const q=session.qs[session.i];record(q,'Revisar depois',false)};
 document.addEventListener('keydown',e=>{
  if(!session||session.finished||e.altKey||e.ctrlKey||e.metaKey||/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName))return;
  if(/^[1-4]$/.test(e.key)){const b=$('options').querySelector('[data-index="'+(Number(e.key)-1)+'"]');if(b&&!b.disabled){e.preventDefault();b.click()}}
@@ -196,9 +270,10 @@ document.addEventListener('keydown',e=>{
  try{
   lawIndex=await load('lei-indice.json');try{plateMap=await load('placas-map.json')}catch{}const bnqJobs=Object.keys(MODULES).map(m=>load('bnq-'+m+'.json'));const legalJobs=Object.keys(lawIndex.chapters).map(c=>load('lei-'+c.replace(' ','-').toLowerCase()+'.json'));
   const [bnq,legal]=await Promise.all([Promise.all(bnqJobs),Promise.all(legalJobs)]);
-  questions=[...bnq.flat().map(q=>({...q,type:'mc',source:'bnq'})),...legal.flatMap(d=>d.cards).map(q=>({...q,source:'lei'}))];byId=new Map(questions.map(q=>[q.id,q]));
+  const study=CTBStudy.build(legal);articleTexts=study.articles;
+  questions=[...bnq.flat().map(q=>({...q,type:'mc',source:'bnq'})),...study.cards.map(q=>({...q,source:'lei'}))];byId=new Map(questions.map(q=>[q.id,q]));
   if(byId.size!==questions.length)throw Error('IDs duplicados no banco');
-  $('bnq-count').textContent=num(bnq.flat().length);$('ctb-count').textContent=num(legal.reduce((n,d)=>n+d.cards.length,0));$('article-count').textContent=num(lawIndex.articles.filter(a=>a.count).length);
+  $('bnq-count').textContent=num(bnq.flat().length);$('ctb-count').textContent=num(study.cards.filter(q=>q.type==='flash').length);$('article-count').textContent=num(lawIndex.articles.filter(a=>a.count).length);
   renderSetup();
  }catch(e){$('loading').textContent='Não foi possível carregar o banco: '+e.message+'. Atualize a página e tente novamente.'}
 })();
