@@ -108,6 +108,22 @@
       <p class="small muted">Progresso salvo neste navegador. Questões: última tentativa. Leitura: cartões marcados como lidos.</p>
     </aside>
   </div>
+  <section id="medal-panel" class="panel medal-panel" aria-labelledby="medal-title" hidden>
+    <div class="medal-panel-heading">
+      <div><h2 id="medal-title">Galeria de medalhas</h2><p class="muted">Conquistas acumuladas em cada simulado concluído.</p></div>
+      <div class="medal-summary">
+        <div><strong id="medal-count">0</strong><span>Medalhas</span></div>
+        <div><strong id="medal-best">—</strong><span>Melhor nota</span></div>
+        <div><strong id="medal-attempt-count">0</strong><span>Tentativas</span></div>
+      </div>
+    </div>
+    <div id="medal-grid" class="medal-grid"></div>
+    <p class="medal-rule muted">Resultados fora das faixas são registrados sem medalha. Em limites compartilhados, vale a medalha superior.</p>
+    <div class="attempt-header"><h2>Histórico de tentativas</h2></div>
+    <p id="attempt-legacy" class="muted small" hidden></p>
+    <p id="attempt-empty" class="attempt-empty muted">Seus resultados aparecerão aqui ao concluir o primeiro simulado.</p>
+    <div id="attempt-list" class="attempt-list"></div>
+  </section>
   <details id="article-index" class="panel sources" hidden><summary>Índice de cobertura por artigo</summary><div id="article-table"></div></details>
 </section>
 <section id="session" hidden aria-label="Sessão de estudo">
